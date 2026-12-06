@@ -2,14 +2,14 @@
 // ═════════════════════════ ① 물에 넣어 보기 ═════════════════════════
 const GC = { Li: "#ff6680", Na: "#ffc23a", K: "#b98cff" };
 const NW = {};
-const TX = { Li: -8.6, Na: 0, K: 8.6 };
+const TX = { Li: -7.3, Na: 0, K: 7.3 };
 const ST_W = [
   { n: "꺼내서 자르기", t0: 0, d: H`석유 속에 보관하던 조각을 핀셋으로 꺼내 칼로 자른다. 세 금속 모두 칼로 쉽게 잘릴 만큼 <b>무르다</b>. 자른 면은 <b>은빛 광택</b>이지만 공기 중의 산소·수증기와 반응해 금방 흐려진다 — 칼륨이 가장 빠르고, 리튬이 가장 느리다.` },
   { n: "리튬", t0: 8, d: H`리튬은 물보다 훨씬 가벼워(0.53 g/cm³) 반쯤 떠서 <b>거품(수소)</b>을 내며 천천히 반응한다. 녹는점(181 °C)이 높아 녹지 않고, 불꽃도 없다. 페놀프탈레인을 떨어뜨린 물이 조각 둘레부터 <b>분홍색</b>이 된다 — 염기인 $\text{OH}^-$ 이 생겼다.` },
   { n: "나트륨", t0: 22, d: H`나트륨은 반응열로 곧 <b>녹아 은빛 공</b>이 되고(녹는점 98 °C), 수소를 내뿜으며 물 위를 빠르게 돌아다닌다. ‘쉬익’ 소리가 나고, 지나간 자리에 분홍색 줄무늬가 남는다. 마지막에 작게 ‘탁’ 튀기도 한다.` },
   { n: "칼륨", t0: 34, d: H`칼륨은 물에 닿자마자 녹아 공이 되고, 나온 수소에 불이 붙어 <b>보라색 불꽃</b>을 내며 돌아다닌다. 불꽃의 색은 칼륨 원자가 내는 빛이다. 끝에는 ‘탁’ 소리와 함께 녹은 덩어리가 튄다.` },
   { n: "한꺼번에 비교", t0: 44, d: H`같은 크기(한 변 3 mm)의 조각을 동시에 넣었다. 반응의 세기는 <b>Li &lt; Na &lt; K</b> — 주기율표에서 아래로 갈수록 세다. 그런데 분홍색은 리튬 쪽이 가장 진하다: 같은 부피라도 리튬 원자의 수가 가장 많아 $\text{OH}^-$ 와 수소가 가장 많이 생긴다. ` }];
-const CAM_W = [[v3(0, -2.0, -3.4), 10.5, -Math.PI / 2, 0.98], [v3(-8.6, -0.5, -0.4), 10, -Math.PI / 2 - 0.25, 1.1], [v3(0, -0.5, -0.4), 10.5, -Math.PI / 2 - 0.25, 1.08], [v3(8.6, -0.3, -0.4), 10.5, -Math.PI / 2 + 0.2, 1.08], [v3(0, -1.0, -1.0), 24, -Math.PI / 2, 1.02]];
+const CAM_W = [[v3(0, -2.0, -3.4), 10.5, -Math.PI / 2, 0.98], [v3(-7.3, -0.75, -0.3), 9.0, -Math.PI / 2 - 0.22, 0.98], [v3(0, -0.75, -0.3), 9.2, -Math.PI / 2 - 0.22, 0.98], [v3(7.3, -0.5, -0.3), 9.4, -Math.PI / 2 + 0.2, 0.98], [v3(0, -0.7, -0.4), 18.5, -Math.PI / 2, 0.92]];
 function bench(w = 32, d = 11, zc = 0) { const m = box(w, 0.5, d, v3(0, YBENCH - 0.25, zc), solidMat("#3a3029", { e: 0.06, s: 0.15, p: 20 }), INFO.bench); noGlow(m); return m; }
 function tauW(k, t) { if (t >= ST_W[4].t0) return t - ST_W[4].t0 - 0.5; return t - ST_W[{ Li: 1, Na: 2, K: 3 }[k]].t0 - 0.5; }
 function buildWater() {
@@ -25,11 +25,12 @@ function buildWater() {
   NW.tg.push(tag("녹아서 공 → 돌아다닌다", () => { const tr = NW.tr.Na, r = tauW("Na", TL.t) - DROP; return r > 1.1 && r < tr.T - 0.4 && (TL.t < 34 || TL.t >= 44) ? tr.pos.add(v3(0, 1.0, 0)) : null; }, "val"));
   NW.tg.push(tag("보라색 불꽃!", () => { const tr = NW.tr.K, r = tauW("K", TL.t) - DROP; return r > 0.3 && r < tr.T ? tr.pos.add(v3(0, 1.6, 0)) : null; }, "val"));
   for (const k of ["Na", "K"]) NW.tg.push(tag("탁!", () => { const tr = NW.tr[k], r = tauW(k, TL.t) - DROP - tr.T; return r > 0 && r < 0.9 ? tr.pos.add(v3(0.4, 1.3, 0)) : null; }, "hot"));
-  NW.tg.push(tag("분홍색: 염기성($\\text{OH}^-$)", () => { const r = tauW("Li", TL.t) - DROP; return (TL.t > 13 && TL.t < 22) ? v3(TX.Li + 1.6, -1.6, -TD) : null; }, "val"));
+  NW.tg.push(tag("분홍색: 염기성($\\text{OH}^-$)", () => (TL.t > 13 && TL.t < 22 ? NW.tr.Li.pos.add(v3(1.5, -0.7, -0.6)) : null), "val"));
 }
 function updWater(t, dt) {
   WT += dt;
-  for (const k of MK) NW.tr[k].update(tauW(k, t), t < ST_W[4].t0 ? t : null);
+  const i = stageIdx(t);
+  for (const k of MK) NW.tr[k].update(tauW(k, t), t < ST_W[4].t0 ? t : null, i >= 1 && i <= 3 && MK[i - 1] !== k);
 }
 function h2Now(k, t) { const tr = NW.tr[k], r = tauW(k, t) - DROP; return h2mL(k, 3) * fracR(r, tr.T); }
 function graphWater(t, i) {

@@ -12,7 +12,7 @@ const ST_A = [
   { n: "물 분자에게 전자를 준다", t0: 36, k: "micro", d: H`나트륨 표면의 원자가 물 분자에게 전자를 준다. 전자를 받은 물 분자는 $\text{OH}^-$ 와 H로 나뉘고, H 두 개가 만나 <b>수소 분자</b>($\text{H}_2$)가 되어 거품으로 올라간다. 전자를 잃은 나트륨은 $\text{Na}^+$ 이 되어 물에 녹아 들어간다.<br>$2\text{Na} + 2\text{H}_2\text{O} \rightarrow 2\text{Na}^+ + 2\text{OH}^- + \text{H}_2$` },
   { n: "OH⁻ 와 페놀프탈레인", t0: 48, k: "micro", d: H`물속에 $\text{OH}^-$ 이 늘어 <b>염기성</b>이 된다. 페놀프탈레인은 pH 약 8.2보다 큰 염기성 용액에서 붉은색(분홍색)을 띤다. 그래서 금속 조각이 지나간 자리부터 분홍색이 된다. 물을 증발시키면 수산화 나트륨(NaOH)이 남는다.` },
   { n: "열은 리튬이 가장 많이 낸다?", t0: 56, k: "bars", d: H`금속 1 mol이 물과 반응할 때 내는 열은 오히려 <b>리튬</b>이 가장 많다(223 kJ). 그런데도 리튬이 가장 느린 것은, 녹는점이 높아 녹지 않고(물과 닿는 면적이 작다) 이온화 에너지가 커서 전자를 내놓기 어렵기 때문이다. <b>반응열의 크기</b>와 <b>반응의 빠르기</b>는 다르다.` }];
-const CAM_A = { atoms: [v3(0, -0.3, 0), 27, -Math.PI / 2, 1.42], micro: [v3(0, 2.2, 0), 21, -Math.PI / 2 - 0.15, 1.12], bars: [v3(0, 1.2, 0), 26, -Math.PI / 2, 1.3] };
+const CAM_A = { atoms: [v3(0, -0.3, 0), 27, -Math.PI / 2, 1.42], micro: [v3(0, 2.3, -0.4), 21.5, -Math.PI / 2 - 0.15, 0.96], bars: [v3(0, 1.2, 0), 26, -Math.PI / 2, 1.3] };
 const TILT = 0.3, RU = v3(1, 0, 0), RV = v3(0, Math.cos(TILT), Math.sin(TILT));
 function ringPt(c, R, th) { return c.add(RU.scale(R * Math.cos(th))).add(RV.scale(R * Math.sin(th))); }
 function disposeA() { dropObjs(NA.objs); NA.objs = []; clearTagsOf(NA.tg); NA.tg = []; }
@@ -46,7 +46,7 @@ function setupA(key) {
     NA.low = []; for (let ix = 0; ix < 6; ix++) for (let iz = 0; iz < 3; iz++) NA.low.push(v3(-5 + 2 * ix, -1.3, -2 + 2 * iz));
     NA.O = new Balls(40, vcMat(0.2, 0.6), INFO.h2o, 18); NA.H = new Balls(80, vcMat(0.25, 0.6), INFO.hAtom, 14); NA.E = new Balls(12, vcMat(0.75, 0.5), INFO.electron, 12);
     o.push(NA.O, NA.H, NA.E); [NA.metal, NA.O, NA.H].forEach((b) => noGlow(b.d.m));
-    NA.free = []; for (let i = 0; i < 26; i++) NA.free.push({ p: v3(-7 + 14 * hsh(i, 21), 2.6 + 4.2 * hsh(i, 22), -3.5 + 7 * hsh(i, 23)), a: 2 * Math.PI * hsh(i, 24), b: hsh(i, 25) });
+    NA.free = []; for (let i = 0; i < 10; i++) NA.free.push({ p: v3(-6.3 + 12.6 * ((i + 0.5 * hsh(i, 21)) / 10), 4.6 + 2.0 * hsh(i, 22), 0.8 + 2.6 * hsh(i, 23)), a: 2 * Math.PI * hsh(i, 24), b: hsh(i, 25) });   // 둘레의 물 분자(뒤쪽 위에 몇 개만)
     const gi = (x, z) => ((x + 6) / 2) * 4 + (z + 3) / 2;
     NA.ev = [[gi(-4, -3), gi(-2, -3)], [gi(2, -3), gi(4, -3)], [gi(-6, -1), gi(-4, -1)], [gi(0, -1), gi(2, -1)], [gi(4, -1), gi(6, -1)], [gi(-2, 1), gi(0, 1)]].map((pr, j) => ({ pr, u0: 0.5 + 1.7 * j }));
     NA.box = box(15.5, 6.4, 8.5, v3(0, 4.05, 0), liquidMat(COL.water, 0.07), null); NA.box.alphaIndex = 1; noGlow(NA.box); o.push(NA.box);
@@ -135,13 +135,13 @@ function updMicro(t, i) {
         const rise = smooth(2.4, 5.5, e), hm = mid.add(v3(0, 1.25 + 7 * rise, 0)), hp = V.Lerp(h1, hm.add(v3(s ? 0.37 : -0.37, 0, 0)), smooth(1.6, 2.4, e));
         if (hp.y < 7.2) Hh.put(nh++, hp, 0.26, COL.hh); if (j === 0 && s === 0 && e < 6 && hp.y < 7.2) NA.h20 = hm.add(v3(0, 0.75, 0));
         // OH⁻ 는 옆으로 떠나간다
-        const drift = smooth(2.4, 6, e), ohc = oc.add(v3((s ? 1 : -1) * 1.2 * drift, 1.2 * drift, -0.6 * drift)).add(v3(0.2 * Math.sin(WT + j * 3 + s), 0.15 * Math.sin(WT * 1.2 + s), 0));
+        const drift = smooth(2.4, 6.5, e), ohc = oc.add(v3((s ? 1 : -1) * 1.0 * drift, 2.4 * drift, -1.2 * drift)).add(v3(0.2 * Math.sin(WT + j * 3 + s), 0.15 * Math.sin(WT * 1.2 + s), 0));
         O.put(no++, ohc, 0.42, "#ff6bb5"); Hh.put(nh++, ohc.add(h2.subtract(oc)), 0.26, COL.hh);
         if (j === 0 && s === 1) NA.oh0 = ohc.add(v3(0.7, 0.5, 0));
         cnt.oh++; if (e >= 2.4) cnt.h2 += 0.5;
       } else { O.put(no++, oc, 0.42, COL.o); Hh.put(nh++, h1, 0.26, COL.hh); Hh.put(nh++, h2, 0.26, COL.hh); if (j === 1 && s === 0) NA.wpos = oc; }
       // 금속 원자 → Na⁺
-      if (e >= 1.4) { const k2 = smooth(1.4, 4.5, e); gone.add(s ? a2 : a1); ionP[s ? a2 : a1] = { p: P.add(v3((s ? 0.8 : -0.8) * k2, 2.6 * k2, -1.2 * k2)).add(v3(0.15 * Math.sin(WT * 1.4 + j + s), 0.12 * Math.sin(WT + s), 0)), r: lerp(0.85, 0.85 * 102 / 186, smooth(1.4, 2.2, e)) }; if (e >= 2.4) cnt.na++; }
+      if (e >= 1.4) { const k2 = smooth(1.4, 4.5, e); gone.add(s ? a2 : a1); ionP[s ? a2 : a1] = { p: P.add(v3((s ? 1.3 : -1.3) * k2, 2.2 * k2, 1.6 * k2)).add(v3(0.15 * Math.sin(WT * 1.4 + j + s), 0.12 * Math.sin(WT + s), 0)), r: lerp(0.85, 0.85 * 102 / 186, smooth(1.4, 2.2, e)) }; if (e >= 2.4) cnt.na++; }
     });
   });
   NA.cnt = cnt;
@@ -154,7 +154,7 @@ function updMicro(t, i) {
   NA.free.forEach((f, q) => { const c = f.p.add(v3(0.4 * Math.sin(WT * 0.5 + q), 0.3 * Math.sin(WT * 0.6 + 2 * q), 0.4 * Math.cos(WT * 0.4 + q))); const w = waterAt(c, v3(Math.sin(WT * 0.3 + f.a), Math.cos(WT * 0.4 + f.a), 0.4)); O.put(no++, w[0], 0.42, COL.o); Hh.put(nh++, w[1], 0.26, COL.hh); Hh.put(nh++, w[2], 0.26, COL.hh); });
   for (; no < 40; no++) O.hide(no); for (; nh < 80; nh++) Hh.hide(nh); for (; ne < 12; ne++) E.hide(ne);
   Mt.flush(true, true); O.flush(true, true); Hh.flush(true, true); E.flush(false, true);
-  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.06 + 0.06 * pk;
+  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.035 + 0.05 * pk;
 }
 // ── 그래프
 function barChart(g, W, Hh, items, ymax, yt, title, sub, unit) {
