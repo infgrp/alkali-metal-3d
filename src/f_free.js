@@ -7,16 +7,20 @@ const ST_R = [
   { n: "과제 2: 나트륨을 크게 하면", t0: 40, p: ["Na", 5], d: H`나트륨 조각을 5 mm로 키우면 열이 빠져나갈 틈이 없어 온도가 더 오르고, 수소에 불이 붙어 <b>노란 불꽃</b>이 생긴다. 끝에는 세게 튄다. 실험에서 조각을 쌀알보다 작게 쓰는 까닭이다.` },
   { n: "과제 3: 작은 칼륨도 불이 붙는다", t0: 80, p: ["K", 2], d: H`칼륨은 2 mm 조각이라도 곧바로 불이 붙는다. 녹는점이 낮아(64 °C) 금방 녹아 물과 닿는 면이 넓어지고, 전자를 내놓기도 가장 쉽기 때문이다.` },
   { n: "과제 4: 마음대로", t0: 120, p: ["Na", 3], d: H`금속과 크기를 마음대로 골라 보자. 그래프의 굵은 선이 고른 금속, 점선이 같은 크기의 다른 두 금속이다. 버튼을 누르면 새 조각으로 처음부터 다시 시작한다.` }];
-const CAM_R = [v3(0, -0.7, -0.3), 9.6, -Math.PI / 2 - 0.2, 0.98];
-const tauR = (t) => t - ST_R[stageIdx(t)].t0 - 0.6;
+const CAM_R = [v3(0, -0.6, -0.2), 6.8, -Math.PI / 2 - 0.2, 0.98];
+// 조각이 다 반응하고 4초 뒤에는 새 물·새 조각으로 다시 넣는다(빈 수조로 오래 기다리지 않게). 시간만으로 정해진다.
+function cycR(t) { const x = t - ST_R[stageIdx(t)].t0 - 0.6, P = DROP + (NR.tr ? NR.tr.T : 99) + 4; if (x < P) return { tau: x, rep: 0 }; const y = x - P, Q = P + 0.6; return { tau: (y % Q) - 0.6, rep: 1 + Math.floor(y / Q) }; }
+const tauR = (t) => cycR(t).tau;
 function buildFree() { sweep(); setGlow(0.7); bench(18, 15, -2); NR.tr = new Trough(0, NR.k, NR.a); NR.tg = [];
   NR.tg.push(tag("", () => (NR.tr.s > 0.01 && tauR(TL.t) > DROP + 0.3 ? NR.tr.pos.add(v3(0, NR.tr.burning(tauR(TL.t) - DROP) ? 2.0 : 1.0, 0)) : null), "val")); NR.lab = NR.tg[0];
   NR.tg.push(tag("", v3(0, YB + 0.35, -TD - 0.05), "big")); NR.name = NR.tg[1];
   NR.tg.push(tag("탁!", () => { const r = tauR(TL.t) - DROP - NR.tr.T; return NR.tr.popK && r > 0 && r < 0.9 ? NR.tr.pos.add(v3(0.4, 1.3, 0)) : null; }, "hot"));
+  NR.tg.push(tag("새 물에 새 조각을 다시 넣는다", () => { const c = cycR(TL.t); return c.rep && c.tau < DROP + 0.8 ? v3(0, 1.5, 0) : null; }, "hot"));
   NR.gkey = ""; syncFree(); }
 function applyR(i) { const p = ST_R[i].p; NR.k = p[0]; NR.a = p[1]; if (NR.tr) NR.tr.setMetal(NR.k, NR.a); syncFree(); }
 function updFree(t, dt) {
   WT += dt; const tau = tauR(t); NR.tr.update(tau, null);
+  if (!camTw) { const r0 = tau - DROP, c = CAM_R[0]; followCam(r0 > 0 && NR.tr.s > 0.004 ? V.Lerp(c, v3(NR.tr.pos.x, c.y, NR.tr.pos.z + c.z), 0.7) : c, dt); }
   const r = tau - DROP; NR.lab.el.textContent = NR.tr.burning(r) ? `${NR.k === "K" ? "보라색" : "노란"} 불꽃!` : r > 0 && r < NR.tr.T ? (NR.k === "Li" ? "천천히 거품" : "쉬익 — 돌아다닌다") : "";
 }
 function freeFacts(k, a) { const n = molOf(k, a), m = MET[k], T = m.T * (a / 3); return { n, V: h2mL(k, a), Q: n * -m.dH * 1000, pH: 14 + Math.log10(n / 0.5), T, burn: k === "K" || (k === "Na" && a >= 5) }; }

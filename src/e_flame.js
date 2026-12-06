@@ -97,10 +97,10 @@ function updFlame(t, dt) {
     NF.ph.flush();
   } else { NF.el.hideAll(); NF.el.flush(); NF.ph.hideAll(); NF.ph.flush(); NF.phTag = null; }
 }
-function wlCol(l) {   // 파장 → 대략의 색
+function wlCol(l, vivid) {   // 파장 → 대략의 색 (vivid: 선 스펙트럼의 밝은 선 — 눈에 잘 안 보이는 끝 파장도 또렷하게)
   let r = 0, g = 0, b = 0;
   if (l < 440) { r = -(l - 440) / 60; b = 1; } else if (l < 490) { g = (l - 440) / 50; b = 1; } else if (l < 510) { g = 1; b = -(l - 510) / 20; } else if (l < 580) { r = (l - 510) / 70; g = 1; } else if (l < 645) { r = 1; g = -(l - 645) / 65; } else r = 1;
-  const f = l < 420 ? 0.35 + 0.65 * (l - 380) / 40 : l > 700 ? 0.35 + 0.65 * (780 - l) / 80 : 1;
+  let f = l < 420 ? 0.35 + 0.65 * (l - 380) / 40 : l > 700 ? 0.35 + 0.65 * (780 - l) / 80 : 1; f = Math.max(vivid ? 0.9 : 0.12, f);
   return `rgb(${Math.round(255 * r * f)},${Math.round(255 * g * f)},${Math.round(255 * b * f)})`;
 }
 function graphFlame(t, i) {
@@ -115,13 +115,13 @@ function graphFlame(t, i) {
     g.font = `bold 23px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("나트륨의 에너지 준위", 14, 30); g.font = `17px ${F}`; g.fillStyle = "#9fb0c4"; g.fillText("λ = hc / ΔE = 1240 eV·nm ÷ 2.1 eV ≈ 589 nm", 14, 58);
     return;
   }
-  const L = 40, R = W - 24, T = 120, Bm = Hh - 100, X = (l) => L + ((R - L) * (l - 380)) / 400;
-  for (let l = 380; l < 780; l += 2) { g.fillStyle = wlCol(l); g.globalAlpha = 0.22; g.fillRect(X(l), T, X(l + 2) - X(l) + 1, Bm - T); } g.globalAlpha = 1;
+  const L = 40, R = W - 24, T = 120, Bm = Hh - 100, X = (l) => L + ((R - L) * (l - 380)) / 420;   // 380 ~ 800 nm: 칼륨의 766.5, 769.9 nm 선까지 들어간다
+  for (let l = 380; l < 800; l += 2) { g.fillStyle = wlCol(l); g.globalAlpha = 0.22; g.fillRect(X(l), T, X(l + 2) - X(l) + 1, Bm - T); } g.globalAlpha = 1;
   g.strokeStyle = "#a9b9cc"; g.lineWidth = 1; g.strokeRect(L, T, R - L, Bm - T);
-  g.font = `19px ${F}`; g.fillStyle = "#9fb0c4"; g.textAlign = "center"; for (let l = 400; l <= 750; l += 50) g.fillText(String(l), X(l), Bm + 26); g.textAlign = "right"; g.fillText("파장 (nm)", R, Bm + 54); g.textAlign = "left";
+  g.font = `19px ${F}`; g.fillStyle = "#9fb0c4"; g.textAlign = "center"; for (let l = 400; l <= 800; l += 50) g.fillText(String(l), X(l), Bm + 26); g.textAlign = "right"; g.fillText("파장 (nm)", R, Bm + 54); g.textAlign = "left";
   const st = ST_F[i], keys = !st.s ? [] : st.s === "KNa" ? ["K", "Na"] : [st.s], FS = flameState(t);   // 선은 시료가 불꽃에 들어간 만큼(FS.k) 나타난다
   if (i === 4 && t - st.t0 > 3.6) { g.fillStyle = "rgba(10,20,60,.72)"; g.fillRect(X(520), T, X(690) - X(520), Bm - T); g.fillStyle = "#9fb4ff"; g.font = `17px ${F}`; g.fillText("코발트 유리가 흡수", X(527), T + 24); }
-  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * FS.k * (k === "Na" && i === 4 ? 0.95 * (1 - 0.92 * FS.g) : s); g.fillStyle = wlCol(l); g.shadowColor = wlCol(l); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; }));
+  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * FS.k * (k === "Na" && i === 4 ? 0.95 * (1 - 0.92 * FS.g) : s); g.fillStyle = wlCol(l, 1); g.shadowColor = wlCol(l, 1); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x - 0.75, Bm - h, 1.5, h); }));
   keys.forEach((k) => { const l0 = LINES[k][0][0]; g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.textAlign = "center"; g.fillText(`${k} ${l0}`, Math.min(R - 50, X(l0)), T - 10); g.textAlign = "left"; });
   if (keys.includes("K")) { g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.fillText("K 404", X(404.4) - 18, T - 10); }
   if (keys.includes("Li")) { g.fillStyle = "#cfdbe8"; g.font = `17px ${F}`; g.textAlign = "center"; g.fillText("610", X(610.4), T - 10); g.textAlign = "left"; }

@@ -46,9 +46,9 @@ function setupA(key) {
     NA.low = []; for (let ix = 0; ix < 6; ix++) for (let iz = 0; iz < 3; iz++) NA.low.push(v3(-5 + 2 * ix, -1.3, -2 + 2 * iz));
     NA.O = new Balls(40, vcMat(0.2, 0.6), INFO.h2o, 18); NA.H = new Balls(80, vcMat(0.25, 0.6), INFO.hAtom, 14); NA.E = new Balls(12, vcMat(0.75, 0.5), INFO.electron, 12);
     o.push(NA.O, NA.H, NA.E); [NA.metal, NA.O, NA.H].forEach((b) => noGlow(b.d.m));
-    NA.free = []; for (let i = 0; i < 10; i++) NA.free.push({ p: v3(-6.3 + 12.6 * ((i + 0.5 * hsh(i, 21)) / 10), 4.6 + 2.0 * hsh(i, 22), 0.8 + 2.6 * hsh(i, 23)), a: 2 * Math.PI * hsh(i, 24), b: hsh(i, 25) });   // 둘레의 물 분자(뒤쪽 위에 몇 개만)
+    NA.free = []; for (let i = 0; i < 5; i++) NA.free.push({ p: v3(-6.0 + 12.0 * ((i + 0.5) / 5), 5.6 + 1.0 * hsh(i, 22), 2.6 + 1.0 * hsh(i, 23)), a: 2 * Math.PI * hsh(i, 24), b: hsh(i, 25) });   // 둘레의 물 분자(뒤쪽 위에 몇 개만)
     const gi = (x, z) => ((x + 6) / 2) * 4 + (z + 3) / 2;
-    NA.ev = [[gi(-4, -3), gi(-2, -3)], [gi(2, -3), gi(4, -3)], [gi(-6, -1), gi(-4, -1)], [gi(0, -1), gi(2, -1)], [gi(4, -1), gi(6, -1)], [gi(-2, 1), gi(0, 1)]].map((pr, j) => ({ pr, u0: 0.5 + 1.7 * j }));
+    NA.ev = [[gi(-6, -3), gi(-4, -3)], [gi(2, -3), gi(4, -3)], [gi(-2, 1), gi(0, 1)], [gi(4, 1), gi(6, 1)]].map((pr, j) => ({ pr, u0: 0.5 + 2.4 * j }));   // 반응 4번(서로 떨어진 자리) — 겹치지 않게
     NA.box = box(15.5, 6.4, 8.5, v3(0, 4.05, 0), liquidMat(COL.water, 0.07), null); NA.box.alphaIndex = 1; noGlow(NA.box); o.push(NA.box);
     tg.push(tag("나트륨 금속의 표면", v3(-5.2, -1.2, -4.2), "big"));
     tg.push(tag("물 분자", () => NA.wpos && NA.wpos.add(v3(0, 0.8, 0)), "val"));
@@ -58,19 +58,20 @@ function setupA(key) {
     tg.push(tag("$\\text{Na}^+$", () => NA.na0, "hot"));
     tg.push(tag("분홍색: 페놀프탈레인 + $\\text{OH}^-$", win(49, 56, () => v3(4.5, 6.8, -4.2)), "val"));
   } else {
-    NA.bars = {};
-    const sets = [["mp", "#ffb347", 200, "녹는점"], ["ie", "#5fe0ff", 600, "이온화 에너지"], ["dH", "#ff6a5a", 250, "반응열"]];
-    for (const k of MK) {
-      const cx = { Li: -7.5, Na: 0, K: 7.5 }[k], m = MET[k];
-      sets.forEach(([key2, col, mx, nm], j) => {
-        const v = Math.abs(m[key2]), h = (v / mx) * 4.2, x = cx - 1.5 + 1.5 * j;
-        const c = cyl(1.0, h, v3(x, h / 2 - 0.8, 0), solidMat(col, { e: 0.3, s: 0.4, a: 0.85 }), INFO["bar_" + key2], { tess: 6 }); noGlow(c); o.push(c);
-        tg.push(tag(`${key2 === "mp" ? m.mp + " °C" : v.toFixed(0) + " kJ"}`, v3(x, h - 0.8 + 0.45, 0), "val"));
+    // 성질별로 묶는다: 한 묶음 안에서는 같은 단위·같은 눈금이라 높이를 바로 견줄 수 있다(묶음끼리는 단위가 다르다)
+    const sets = [["mp", "녹는점", "°C", (m) => m.mp, -9.2], ["ie", "첫째 이온화 에너지", "kJ/mol", (m) => m.ie, 0], ["dH", "반응열 (1 mol)", "kJ/mol", (m) => Math.abs(m.dH), 9.2]];
+    sets.forEach(([key2, nm, unit, val, gx]) => {
+      const mx = Math.max(...MK.map((k) => val(MET[k])));
+      MK.forEach((k, j) => {
+        const v = val(MET[k]), h = (v / mx) * 5.0, x = gx - 2.2 + 2.2 * j;
+        const c = cyl(1.5, h, v3(x, h / 2 - 0.8, 0), solidMat(GC[k], { e: 0.3, s: 0.4, a: 0.9 }), INFO["bar_" + key2], { tess: 24 }); noGlow(c); o.push(c);
+        tg.push(tag(`${key2 === "mp" ? v.toFixed(1) : v.toFixed(0)}`, v3(x, h - 0.8 + 0.5, 0), "val"));
+        tg.push(tag(k, v3(x, -1.35, -1.0), "dim"));
       });
-      tg.push(tag(`${m.n} ${k}`, v3(cx, -1.35, -2.6), "big"));
-    }
-    o.push(box(26, 0.12, 6, v3(0, -0.86, 0), solidMat("#2b3444", { e: 0.1, s: 0.1 }), null));
-    tg.push(tag(sets.map(([, c, , nm]) => `<span style="color:${c}">■</span> ${nm}`).join(" &nbsp; "), v3(0, 4.6, 0), "big"));
+      o.push(box(7.6, 0.12, 3.2, v3(gx, -0.86, 0), solidMat("#2b3444", { e: 0.1, s: 0.1 }), null));
+      tg.push(tag(`${nm}<br><span style="font-weight:400">(${unit})</span>`, v3(gx, -2.25, -1.6), "big"));
+    });
+    tg.push(tag(MK.map((k) => `<span style="color:${GC[k]}">■</span> ${MET[k].n}`).join(" &nbsp; "), v3(0, 5.6, 0), "big"));
   }
 }
 function updAtom(t, dt) {
@@ -135,13 +136,13 @@ function updMicro(t, i) {
         const rise = smooth(2.4, 5.5, e), hm = mid.add(v3(0, 1.25 + 7 * rise, 0)), hp = V.Lerp(h1, hm.add(v3(s ? 0.37 : -0.37, 0, 0)), smooth(1.6, 2.4, e));
         if (hp.y < 7.2) Hh.put(nh++, hp, 0.26, COL.hh); if (j === 0 && s === 0 && e < 6 && hp.y < 7.2) NA.h20 = hm.add(v3(0, 0.75, 0));
         // OH⁻ 는 옆으로 떠나간다
-        const drift = smooth(2.4, 6.5, e), ohc = oc.add(v3((s ? 1 : -1) * 1.0 * drift, 2.4 * drift, -1.2 * drift)).add(v3(0.2 * Math.sin(WT + j * 3 + s), 0.15 * Math.sin(WT * 1.2 + s), 0));
+        const drift = smooth(2.4, 6.5, e), ohc = oc.add(v3((s ? 1 : -1) * 1.5 * drift, 2.0 * drift, -2.2 * drift)).add(v3(0.2 * Math.sin(WT + j * 3 + s), 0.15 * Math.sin(WT * 1.2 + s), 0));
         O.put(no++, ohc, 0.42, "#ff6bb5"); Hh.put(nh++, ohc.add(h2.subtract(oc)), 0.26, COL.hh);
         if (j === 0 && s === 1) NA.oh0 = ohc.add(v3(0.7, 0.5, 0));
         cnt.oh++; if (e >= 2.4) cnt.h2 += 0.5;
       } else { O.put(no++, oc, 0.42, COL.o); Hh.put(nh++, h1, 0.26, COL.hh); Hh.put(nh++, h2, 0.26, COL.hh); if (j === 1 && s === 0) NA.wpos = oc; }
       // 금속 원자 → Na⁺
-      if (e >= 1.4) { const k2 = smooth(1.4, 4.5, e); gone.add(s ? a2 : a1); ionP[s ? a2 : a1] = { p: P.add(v3((s ? 1.3 : -1.3) * k2, 2.2 * k2, 1.6 * k2)).add(v3(0.15 * Math.sin(WT * 1.4 + j + s), 0.12 * Math.sin(WT + s), 0)), r: lerp(0.85, 0.85 * 102 / 186, smooth(1.4, 2.2, e)) }; if (e >= 2.4) cnt.na++; }
+      if (e >= 1.4) { const k2 = smooth(1.4, 4.5, e); gone.add(s ? a2 : a1); ionP[s ? a2 : a1] = { p: P.add(v3((s ? 0.9 : -0.9) * k2, 1.7 * k2, 2.4 * k2)).add(v3(0.15 * Math.sin(WT * 1.4 + j + s), 0.12 * Math.sin(WT + s), 0)), r: lerp(0.85, 0.85 * 102 / 186, smooth(1.4, 2.2, e)) }; if (e >= 2.4) cnt.na++; }
     });
   });
   NA.cnt = cnt;
@@ -178,7 +179,7 @@ function graphAtom(t, i) {
     MK.forEach((k, j) => { const m = MET[k], x0 = L + cw * j + cw * 0.18, bw = cw * 0.3; [[m.r, "#7f93ad", "원자"], [m.ri, GC[k], "이온"]].forEach(([v, c, nm], q) => { const x = x0 + q * (bw + 6); g.fillStyle = c; g.fillRect(x, A.Y(v), bw, A.Y(0) - A.Y(v)); g.fillStyle = "#e8eef6"; g.font = `bold 17px ${F}`; g.textAlign = "center"; g.fillText(String(v), x + bw / 2, A.Y(v) - 7); }); g.font = `19px ${F}`; g.fillStyle = "#cfdbe8"; g.fillText(`${k} → ${k}⁺`, L + cw * (j + 0.5), Bm + 28); g.textAlign = "left"; });
     g.font = `17px ${F}`; g.fillStyle = "#7f93ad"; g.fillText("■ 원자", 14, 58); g.fillStyle = "#cfdbe8"; g.fillText("■ 양이온 (금속 색)", 90, 58);
   } else if (i === 4) {
-    const L = 70, R = W - 20, T = 96, Bm = Hh - 62, A = axes(g, W, Hh, L, R, T, Bm, 0, 12, 0, 12, [0, 4, 8, 12], [0, 4, 8, 12], "시간 (s)", null), u = t - 36;
+    const L = 70, R = W - 20, T = 96, Bm = Hh - 62, A = axes(g, W, Hh, L, R, T, Bm, 0, 12, 0, 8, [0, 4, 8, 12], [0, 2, 4, 6, 8], "시간 (s)", null), u = t - 36;
     const cntAt = (x) => { let h2 = 0, oh = 0, na = 0; NA.ev && NA.ev.forEach((ev) => { const e = x - ev.u0; if (e >= 1.6) oh += 2; if (e >= 2.4) { h2 += 1; na += 2; } }); return { h2, oh, na }; };
     [["oh", COL.oh, "OH⁻"], ["na", "#c9a3ff", "Na⁺"], ["h2", "#dff4ff", "H₂"]].forEach(([kk, c, nm], q) => { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); for (let s = 0; s <= 240; s++) { const x = (12 * s) / 240, y = cntAt(x)[kk] + q * 0.08; s ? g.lineTo(A.X(x), A.Y(y)) : g.moveTo(A.X(x), A.Y(y)); } g.stroke(); g.fillStyle = c; g.font = `19px ${F}`; g.fillText(nm, 14 + q * 92, 62); });
     nowLine(g, A, Math.min(12, u), T, Bm);

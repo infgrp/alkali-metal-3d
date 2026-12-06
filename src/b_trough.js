@@ -14,22 +14,22 @@ const meltOf = (k, r) => (k === "Li" ? 0 : k === "Na" ? smooth(0.3, 1.0, r) : sm
 const FLAME_MIX = { Na: [1, 0.62, 0.1], K: [0.68, 0.32, 1], Li: [1, 0.1, 0.2] };
 class Trough {
   constructor(cx, k, a, o = {}) {
-    this.cx = cx; this.o = o; const objs = (this.objs = []), push = (m) => { objs.push(m); return m; };
+    this.cx = cx; this.o = o; const objs = (this.objs = []), push = (m) => { objs.push(m); return m; }, ves = (this.ves = []), pv = (m) => { ves.push(m); return push(m); };
     const gm = glassMat(0.12), th = 0.08, hh = YTOP - YB, yc = (YTOP + YB) / 2;
     [[0, yc, -TD - th / 2, 2 * TW + 2 * th, hh, th], [0, yc, TD + th / 2, 2 * TW + 2 * th, hh, th], [-TW - th / 2, yc, 0, th, hh, 2 * TD], [TW + th / 2, yc, 0, th, hh, 2 * TD], [0, YB - th / 2, 0, 2 * TW + 2 * th, th, 2 * TD + 2 * th]]
-      .forEach(([x, y, z, w, h, d], j) => { const m = push(box(w, h, d, v3(cx + x, y, z), gm, j === 4 ? INFO.trough : null)); m.alphaIndex = 4; noGlow(m); });
+      .forEach(([x, y, z, w, h, d], j) => { const m = pv(box(w, h, d, v3(cx + x, y, z), gm, j === 4 ? INFO.trough : null)); m.alphaIndex = 4; noGlow(m); });
     this.wm = liquidMat(COL.water, 0.16);
-    this.water = push(box(2 * TW - 0.02, -YB - 0.04, 2 * TD - 0.02, v3(cx, YB / 2 - 0.03, 0), this.wm, INFO.water)); this.water.alphaIndex = 0; noGlow(this.water);
+    this.water = pv(box(2 * TW - 0.02, -YB - 0.04, 2 * TD - 0.02, v3(cx, YB / 2 - 0.03, 0), this.wm, INFO.water)); this.water.alphaIndex = 0; noGlow(this.water);
     // 물 표면: 물결·거품·분홍 물감·불꽃의 비침을 그리는 그림판 / 물속 분홍 물감(깊이별 세 겹)
     const mkTex = (n) => { const t = keep(new B.DynamicTexture(n, { width: 512, height: Math.round((512 * TD) / TW) }, scene, true)); t.hasAlpha = true; t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE; return t; };
     this.sTex = mkTex("surf"); this.dTex = mkTex("deep"); this.texs = [this.sTex, this.dTex];
     const layer = (tex, y, a, ai, info) => {
       const m = keep(new B.StandardMaterial("wl", scene)); m.diffuseTexture = tex; m.emissiveTexture = tex; m.useAlphaFromDiffuseTexture = true; m.diffuseColor = new C3(0.35, 0.38, 0.42); m.specularColor = new C3(0.9, 0.9, 0.9); m.specularPower = 160; m.alpha = a; m.backFaceCulling = false; m.disableDepthWrite = true;
-      const g = B.MeshBuilder.CreateGround("wl", { width: 2 * TW - 0.04, height: 2 * TD - 0.04 }, scene); g.position.set(cx, y, 0); g.material = m; g.alphaIndex = ai; if (info) g.metadata = { info }; else g.isPickable = false; noGlow(g); return push(g);
+      const g = B.MeshBuilder.CreateGround("wl", { width: 2 * TW - 0.04, height: 2 * TD - 0.04 }, scene); g.position.set(cx, y, 0); g.material = m; g.alphaIndex = ai; if (info) g.metadata = { info }; else g.isPickable = false; noGlow(g); return pv(g);
     };
     [[-1.55, 0.35], [-0.95, 0.6], [-0.45, 0.85]].forEach(([y, a]) => layer(this.dTex, y, a, 1, null));
     this.surf = layer(this.sTex, 0.004, 1, 2, INFO.water);
-    { const e = 0.03, L = B.MeshBuilder.CreateLines("men", { points: [v3(cx - TW + e, 0.01, -TD + e), v3(cx + TW - e, 0.01, -TD + e), v3(cx + TW - e, 0.01, TD - e), v3(cx - TW + e, 0.01, TD - e), v3(cx - TW + e, 0.01, -TD + e)] }, scene); L.color = C3.FromHexString("#cdeeff"); L.alpha = 0.75; L.isPickable = false; noGlow(L); push(L); }
+    { const e = 0.03, L = B.MeshBuilder.CreateLines("men", { points: [v3(cx - TW + e, 0.01, -TD + e), v3(cx + TW - e, 0.01, -TD + e), v3(cx + TW - e, 0.01, TD - e), v3(cx - TW + e, 0.01, TD - e), v3(cx - TW + e, 0.01, -TD + e)] }, scene); L.color = C3.FromHexString("#cdeeff"); L.alpha = 0.75; L.isPickable = false; noGlow(L); pv(L); }
     this.wkey = null;
     this.tx = tileX(cx);
     this.tile = push(box(2.0, 0.12, 1.7, v3(this.tx, YBENCH + 0.06, ZTILE), solidMat("#e9edf2", { e: 0.12, s: 0.2 }), INFO.tile)); noGlow(this.tile);
@@ -61,6 +61,7 @@ class Trough {
     this.wkey = null;
     setCol(this.flash.material, C3.Lerp(C3.FromHexString("#fff1c4"), new C3(...this.flame), 0.55), 1);
   }
+  showVessel(on) { if (this.vOn === on) return; this.vOn = on; this.ves.forEach((m) => m.setEnabled(on)); }   // 수조(유리·물): 자르는 장면에서는 치워 둔다
   burning(r) { return r >= this.burnAt && r < this.T; }
   // 반응 시간 r에서 조각의 가운데·크기
   sizeAt(r) { return r >= this.T ? 0 : this.s0 * (1 - Math.max(0, r) / this.T); }
