@@ -31,17 +31,17 @@ function buildSafe() {
   box(2.6, 0.12, 1.8, v3(SX.cut, YBENCH + 0.06, -0.4), solidMat("#e9edf2", { e: 0.12, s: 0.2 }), INFO.tile);
   NS.pc = box(1, 1, 1, v3(0, 0, 0), naC, INFO.piece); noGlow(NS.pc);
   NS.half = box(1, 1, 1, v3(0, 0, 0), naC, INFO.piece); noGlow(NS.half);
-  NS.fm = solidMat(MET.Na.col, { e: 0.2, s: 1, p: 160 }); NS.face = B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene); NS.face.parent = NS.pc; NS.face.position.x = -0.502; NS.face.rotation.y = Math.PI / 2; NS.face.material = NS.fm; NS.face.metadata = { info: INFO.fresh };
-  NS.knife = box(0.05, 1.0, 1.4, v3(0, 0, 0), solidMat("#cfd6de", { e: 0.15, s: 1, p: 200 }), INFO.knife); noGlow(NS.knife);
-  NS.kh = box(0.16, 0.25, 1.3, v3(0, 0, 0), solidMat("#2f2a26", { e: 0.08 }), INFO.knife); noGlow(NS.kh);
+  NS.fm = solidMat(MET.Na.col, { e: 0.2, s: 1, p: 160 }); NS.face = B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene); NS.face.parent = NS.half; NS.face.position.z = -0.502; NS.face.material = NS.fm; NS.face.metadata = { info: INFO.fresh };
+  NS.knife = box(1.5, 0.75, 0.04, v3(0, 0, 0), solidMat("#d5dce4", { e: 0.12, s: 1, p: 220 }), INFO.knife); noGlow(NS.knife);   // 칼날은 z 방향으로 자른다 → 뒤 조각의 자른 면이 카메라를 본다
+  NS.kh = box(1.2, 0.25, 0.16, v3(0, 0, 0), solidMat("#2f2a26", { e: 0.08 }), INFO.knife); noGlow(NS.kh);
   const tm = solidMat("#c8ced6", { e: 0.15, s: 0.9 }); NS.tA = box(0.08, 0.08, 2.4, v3(0, 0, 0), tm, INFO.tongs); NS.tB = box(0.08, 0.08, 2.4, v3(0, 0, 0), tm, INFO.tongs); [NS.tA, NS.tB].forEach(noGlow);
   NS.tg.push(tag("맨손 ✕ → 핀셋", win(9.3, 12, () => NS.pc.position.add(v3(0, 1.0, 0))), "hot"));
-  NS.tg.push(tag("자른 면: 은빛 → 흐려진다", win(13.3, 18, () => NS.pc.position.add(v3(0.2, 0.9, 0))), "val"));
+  NS.tg.push(tag("자른 면: 은빛 → 흐려진다", win(13.3, 18, () => NS.half.position.add(v3(0, 0.75, -0.2))), "val"));
   // ③ 자와 조각
   const rl = box(5.0, 0.06, 0.7, v3(SX.size, YBENCH + 0.03, -0.9), solidMat("#e8d9a8", { e: 0.15, s: 0.2 }), INFO.ruler); noGlow(rl);
   const tk = emat("#3a3028");
   for (let mm = 0; mm <= 24; mm++) { const m = box(0.025, 0.02, mm % 5 ? 0.14 : 0.28, v3(SX.size - 2.4 + 0.2 * mm, YBENCH + 0.07, -1.25 + (mm % 5 ? 0.07 : 0.14)), tk, null); noGlow(m); }
-  const pm = crust("Na"); [[2, -1.0], [3, 0.1], [5, 1.5]].forEach(([a, dx]) => { const s = 0.2 * a, p = box(s, s, s, v3(SX.size + dx, YBENCH + s / 2, 0), pm, INFO.piece); noGlow(p); NS.tg.push(tag(`${a} mm`, win(18, 26, () => v3(SX.size + dx, YBENCH + s + 0.3, 0)), a === 5 ? "dim" : "val")); });
+  const pm = crust("Na"); [[2, -1.0], [3, 0.1], [5, 1.5]].forEach(([a, dx]) => { const s = 0.2 * a, p = box(s, s, s, v3(SX.size + dx, YBENCH + s / 2, 0), pm, INFO.piece); noGlow(p); NS.tg.push(tag(`${a} mm`, win(18, 26, () => v3(SX.size + dx, YBENCH + s + 0.3, 0)), "val")); });
   const rice = ball(1, v3(SX.size - 2.1, YBENCH + 0.13, 0), solidMat("#f3efe2", { e: 0.25, s: 0.3 }), INFO.rice); rice.scaling.set(1.0, 0.26, 0.42); rice.rotation.y = 0.3; noGlow(rice);
   NS.tg.push(tag("쌀알", win(18, 26, () => v3(SX.size - 2.1, YBENCH + 0.6, 0)), "val"));
   NS.tg.push(tag("이만큼 크면 물에 넣지 않는다 ✕", win(19.5, 26, () => v3(SX.size + 1.5, YBENCH + 1.85, 0)), "hot"));
@@ -91,12 +91,12 @@ function updSafe(t, dt) {
   else if (u < 2.4) { const k = smooth(0, 2.4, u); p = k < 0.4 ? V.Lerp(v3(SX.jar - 1.4, YBENCH + 0.5, 0), jarTop, k / 0.4) : V.Lerp(jarTop, rest, (k - 0.4) / 0.6).add(v3(0, 1.4 * Math.sin(Math.PI * (k - 0.4) / 0.6), 0)); hold = true; }
   else p = rest;
   const cut = u - 2.6, sl = smooth(1.2, 1.9, cut);
-  NS.pc.position.copyFrom(cut > 1.1 ? p.add(v3(0.3 * sl * 0.4 + s0 / 4, 0, 0)) : p);
+  NS.pc.position.copyFrom(cut > 1.1 ? p.add(v3((s0 + 0.15) * sl, 0, -s0 / 4 - 0.12 * sl)) : p);
   const halfOn = cut > 1.1; NS.half.setEnabled(halfOn);
-  if (halfOn) { NS.pc.scaling.set(s0 / 2, s0, s0); NS.half.scaling.set(s0 / 2, s0, s0); NS.half.position.copyFrom(p.add(v3(-s0 / 4 - 0.3 * sl, 0, 0))); } else NS.pc.scaling.set(s0, s0, s0);
+  if (halfOn) { NS.pc.scaling.set(s0, s0, s0 / 2); NS.half.scaling.set(s0, s0, s0 / 2); NS.half.position.copyFrom(p.add(v3(0, 0, s0 / 4))); } else NS.pc.scaling.set(s0, s0, s0);
   NS.face.setEnabled(halfOn); const dull = 1 - Math.exp(-Math.max(0, cut - 1.1) / 2.5); setCol(NS.fm, mixHex(MET.Na.col, MET.Na.dull, dull * 0.92), 0.2 * (1 - dull) + 0.06);
   const kd = smooth(0.2, 1.0, cut) - smooth(1.3, 2.0, cut), kon = cut > 0 && cut < 2.4; NS.knife.setEnabled(kon); NS.kh.setEnabled(kon);
-  if (kon) { NS.knife.position.set(p.x, top + 0.5 + (s0 + 0.1) * (1 - kd), p.z); NS.kh.position.set(p.x, NS.knife.position.y + 0.6, p.z - 0.2); }
+  if (kon) { NS.knife.position.set(p.x - 0.1, top + 0.375 + (s0 + 0.1) * (1 - kd), p.z); NS.kh.position.set(p.x + 1.25, NS.knife.position.y + 0.2, p.z); }
   const ton = hold; NS.tA.setEnabled(ton); NS.tB.setEnabled(ton);
   if (ton) { NS.tA.position.copyFrom(p.add(v3(-0.42, 0.05, -1.2))); NS.tB.position.copyFrom(p.add(v3(0.42, 0.05, -1.2))); NS.tA.rotation.y = 0.18; NS.tB.rotation.y = -0.18; }
   // ⑤ 에탄올 거품

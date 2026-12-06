@@ -46,7 +46,7 @@ const eqCard = (title, list) => `<section class="card"><h3>${title}</h3>${list.m
 const graphCard = `<section class="card"><h3>그래프</h3><canvas id="graph" class="gr" width="500" height="400"></canvas></section>`;
 const metalLg = () => lg(MK.map((k) => [GC[k], `${MET[k].n} ${k}`]));
 const TABS = {
-  water: { name: "① 물에 넣어 보기", unit: "s", build: buildWater, update: updWater, dur: 60, stages: ST_W, cam: CAM_W[0], onStage: (i) => camFit(CAM_W[i], 1300, i === 0 || i === 4 ? 1.15 : 0.85), graph: graphWater,
+  water: { name: "① 물에 넣어 보기", unit: "s", build: buildWater, update: updWater, dur: 60, stages: ST_W, cam: CAM_W[0], onStage: (i) => camFit(CAM_W[i], 1300, i === 4 ? 1.15 : 0.85), graph: graphWater,
     ui: (t, i) => hlRows("wtab", i, (s) => s),
     meter: (t) => { const i = stageIdx(t); if (i === 0) return ["조각 크기", "한 변 3 mm"]; if (i === 4) return ["발생한 수소 (mL)", MK.map((k) => `${k} ${h2Now(k, t).toFixed(1)}`).join(" · ")]; const k = MK[i - 1]; return [`${MET[k].n}에서 나온 수소`, `${h2Now(k, t).toFixed(1)} mL`]; },
     panel: () => `<section class="card"><h2>알칼리 금속과 물</h2>
@@ -66,7 +66,7 @@ const TABS = {
         ${fact("칼륨이 나트륨보다 가볍다", "칼륨 원자는 나트륨보다 무겁지만(39.1 대 23.0) 훨씬 커서, 같은 부피에 든 원자 수가 적다. 그래서 밀도는 칼륨(0.86 g/cm³)이 나트륨(0.97 g/cm³)보다 작다. 세 금속 모두 물에 뜬다.")}
         ${fact("루비듐과 세슘은?", "주기율표에서 더 아래의 루비듐과 세슘은 물에 닿자마자 폭발한다. 세슘은 −116 °C의 얼음과도 반응한다고 알려져 있다. 영상으로만 보아야 하는 실험이다.")}
       </section>${selCard}` },
-  atom: { name: "② 원자에서 보는 까닭", unit: "s", build: buildAtom, update: updAtom, dur: 68, stages: ST_A, cam: CAM_A.atoms, onStage: (i) => camFit(CAM_A[ST_A[i].k], 1300, ST_A[i].k === "micro" ? 0.85 : 1.05), graph: graphAtom,
+  atom: { name: "② 원자에서 보는 까닭", unit: "s", build: buildAtom, update: updAtom, dur: 68, stages: ST_A, cam: CAM_A.atoms, onStage: (i) => camFit(CAM_A[ST_A[i].k], 1300, ST_A[i].k === "micro" ? 0.85 : 1.3), graph: graphAtom,
     ui: (t, i) => hlRows("atab", i, (s) => s),
     panel: () => `<section class="card"><h2>원자에서 보는 까닭</h2>
       <p>세 금속의 성질이 비슷한 것은 원자가 전자가 1개씩이기 때문이고, 아래로 갈수록 반응성이 커지는 것은 원자가 전자를 더 쉽게 잃기 때문이다. 원자 → 이온 → 물과의 반응 순서로 보자.</p>${lg([["#ff7a52", "원자핵"], ["#5fd0ff", "안쪽 전자"], [COL.e, "원자가 전자"], ["#c9a3ff", "Na⁺"], [COL.o, "O (물)"], [COL.oh, "O (OH⁻)"]])}</section>
@@ -86,7 +86,7 @@ const TABS = {
       </section>${selCard}` },
   flame: { name: "③ 불꽃 반응", unit: "s", build: buildFlame, update: updFlame, dur: 52, stages: ST_F, cam: CAM_F[0], onStage: (i) => camFit(CAM_F[i], 1200), graph: graphFlame,
     ui: (t, i) => hlRows("ftab", i, (s) => s),
-    meter: (t) => { const i = stageIdx(t), s = ST_F[i].s; return ["불꽃의 색", !s ? "거의 없음(파랑)" : s === "KNa" ? (t - ST_F[i].t0 > 4.2 ? "보라색 (유리를 통해)" : "노란색 (Na에 가려짐)") : MET[s].flameN]; },
+    meter: (t) => { const i = stageIdx(t), s = ST_F[i].s, k = flameState(t).k; return ["불꽃의 색", !s || k < 0.5 ? "거의 없음(파랑)" : s === "KNa" ? (t - ST_F[i].t0 > 4.2 ? "보라색 (유리를 통해)" : "노란색 (Na에 가려짐)") : MET[s].flameN]; },
     panel: () => `<section class="card"><h2>불꽃 반응</h2>
       <p>금속 원소가 들어 있는 물질을 불꽃에 넣으면 원소마다 정해진 색의 빛을 낸다. 아주 적은 양으로도 원소를 알아낼 수 있다. 알칼리 금속을 물에 넣지 않고도 안전하게 구별하는 방법이다.</p>${lg([[GC.Li, "리튬: 빨간색"], [GC.Na, "나트륨: 노란색"], [GC.K, "칼륨: 보라색"]])}</section>
       ${graphCard}${stagesCard()}

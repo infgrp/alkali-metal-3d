@@ -7,7 +7,7 @@ const AXP = { Li: -8.4, Na: -0.8, K: 7.9 };
 const ST_A = [
   { n: "원자의 구조", t0: 0, k: "atoms", d: H`세 원자 모두 가장 바깥 껍질에 전자가 <b>1개</b>(원자가 전자) 있다. 주기율표에서 아래로 갈수록 <b>전자 껍질이 하나씩 늘어</b> 원자가 커진다: Li(2, 1) → Na(2, 8, 1) → K(2, 8, 8, 1). 크기는 실제 원자 반지름의 비율대로 그렸다.` },
   { n: "원자가 전자까지의 거리", t0: 9, k: "atoms", d: H`핵의 전하(+3, +11, +19)는 커지지만, 안쪽 전자들이 핵을 <b>가려</b> 원자가 전자가 느끼는 끌림은 크게 늘지 않는다. 대신 원자가 전자가 핵에서 <b>멀어지는</b> 효과가 더 커서, 아래로 갈수록 원자가 전자를 붙잡는 힘이 약하다.` },
-  { n: "전자를 떼어 내는 에너지", t0: 18, k: "atoms", d: H`기체 상태의 원자에서 전자 1개를 떼어 내는 데 드는 에너지가 <b>첫째 이온화 에너지</b>이다. Li 520 > Na 496 > K 419 kJ/mol. 작을수록 전자를 쉽게 내놓는다 — 그래서 칼륨이 가장 반응성이 크다.` },
+  { n: "전자를 떼어 내는 에너지", t0: 18, k: "atoms", d: H`기체 상태의 원자에서 전자 1개를 떼어 내는 데 드는 에너지가 <b>첫째 이온화 에너지</b>이다. Li 520 > Na 496 > K 419 kJ/mol. 작을수록 전자를 쉽게 내놓는다 — 그래서 칼륨이 가장 반응성이 크다. (그림에서는 칼륨의 전자가 가장 먼저 떠난다.)` },
   { n: "양이온이 되면", t0: 28, k: "atoms", d: H`원자가 전자를 잃으면 가장 바깥 껍질이 통째로 비어 <b>양이온</b>($\text{Li}^+$, $\text{Na}^+$, $\text{K}^+$)이 되고, 크기가 확 줄어든다. 양이온은 18족(He, Ne, Ar)과 같은 전자 배치라 안정하다.` },
   { n: "물 분자에게 전자를 준다", t0: 36, k: "micro", d: H`나트륨 표면의 원자가 물 분자에게 전자를 준다. 전자를 받은 물 분자는 $\text{OH}^-$ 와 H로 나뉘고, H 두 개가 만나 <b>수소 분자</b>($\text{H}_2$)가 되어 거품으로 올라간다. 전자를 잃은 나트륨은 $\text{Na}^+$ 이 되어 물에 녹아 들어간다.<br>$2\text{Na} + 2\text{H}_2\text{O} \rightarrow 2\text{Na}^+ + 2\text{OH}^- + \text{H}_2$` },
   { n: "OH⁻ 와 페놀프탈레인", t0: 48, k: "micro", d: H`물속에 $\text{OH}^-$ 이 늘어 <b>염기성</b>이 된다. 페놀프탈레인은 pH 약 8.2보다 큰 염기성 용액에서 붉은색(분홍색)을 띤다. 그래서 금속 조각이 지나간 자리부터 분홍색이 된다. 물을 증발시키면 수산화 나트륨(NaOH)이 남는다.` },
@@ -81,9 +81,11 @@ function updAtoms(t, i) {
   let n = 0; const E = NA.el;
   for (const k of MK) {
     const A = NA.at[k], m = MET[k], sh = m.shells, nsh = sh.length;
-    const leave = smooth(19.2, 23.5, t), ion = t >= 28 ? smooth(28.3, 30, t) : 0, fade = Math.max(leave, ion > 0 ? 1 : 0);
+    const dly = { K: 0, Na: 0.9, Li: 1.8 }[k], leave = smooth(19.2 + dly, 22.6 + dly, t), ion = t >= 28 ? smooth(28.3, 30, t) : 0, fade = Math.max(leave, ion > 0 ? 1 : 0);
     A.outM.alpha = t >= 28 ? lerp(0.6, 0.12, ion) : 0.6;
-    A.core.material.alpha = i === 1 ? 0.18 * smooth(9.5, 11, t) : 0; A.core.setEnabled(i === 1);
+    // ②: 안쪽 전자 구름(가림), ④: 양이온의 크기를 반투명 공으로
+    A.core.material.alpha = i === 1 ? 0.18 * smooth(9.5, 11, t) : i === 3 ? 0.3 * smooth(29, 30.5, t) : 0; A.core.setEnabled(i === 1 || i === 3);
+    if (i === 3) setCol(A.core.material, GC[k], 0.35); else if (i === 1) setCol(A.core.material, "#3a6fa8", 0.3);
     for (let s = 0; s < nsh; s++) {
       const R = A.R[s], w = 1.3 / Math.pow(R, 1.2);
       for (let q = 0; q < sh[s]; q++) {
@@ -152,7 +154,7 @@ function updMicro(t, i) {
   NA.free.forEach((f, q) => { const c = f.p.add(v3(0.4 * Math.sin(WT * 0.5 + q), 0.3 * Math.sin(WT * 0.6 + 2 * q), 0.4 * Math.cos(WT * 0.4 + q))); const w = waterAt(c, v3(Math.sin(WT * 0.3 + f.a), Math.cos(WT * 0.4 + f.a), 0.4)); O.put(no++, w[0], 0.42, COL.o); Hh.put(nh++, w[1], 0.26, COL.hh); Hh.put(nh++, w[2], 0.26, COL.hh); });
   for (; no < 40; no++) O.hide(no); for (; nh < 80; nh++) Hh.hide(nh); for (; ne < 12; ne++) E.hide(ne);
   Mt.flush(true, true); O.flush(true, true); Hh.flush(true, true); E.flush(false, true);
-  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.07 + 0.1 * pk;
+  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.06 + 0.06 * pk;
 }
 // ── 그래프
 function barChart(g, W, Hh, items, ymax, yt, title, sub, unit) {

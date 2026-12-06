@@ -103,6 +103,7 @@ table.cmp th { white-space: nowrap; }
 
 .out { font-size: 13.5px; line-height: 1.7; color: var(--sub); margin: 6px 0; }
 .out b { color: var(--ink); }
+ @media (max-width: 1100px) { .tag { font-size: 11px; padding: 1px 5px; } .tag.big { font-size: 12.5px; padding: 2px 7px; } .tag.val { font-size: 11px; padding: 1px 5px; } .tag.dim { display: none !important; } }
 @media (max-width: 860px) {
   main { flex-direction: column; } #stage { flex: none; height: 60vh; }
   #panel { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
@@ -401,6 +402,7 @@ const COL = { pink: "#ff3da6", water: "#2f6fb3", h2: "#dff4ff", oh: "#ff6bb5", e
 // ═════════════════════════ 수조: 조각 하나가 물과 반응하는 모습 (①, ④가 함께 쓴다) ═════════════════════════
 // 시간 τ(조각을 집어 든 뒤의 시간)만으로 모든 모습을 정하므로, 시간 막대를 어디로 옮겨도 같은 장면이 나온다.
 const TW = 3.0, TD = 2.0, YB = -2.4, YTOP = 0.7, YBENCH = -2.46, ZTILE = -3.5;
+const tileX = (cx) => cx * 0.4;   // 자르는 타일은 세 수조 앞에 가깝게 모아 둔다(한 화면에서 세 조각의 자른 면을 견주도록)
 const DROP = 1.0;   // 수조로 옮기는 데 걸리는 시간(s). 반응 시간 ρ = τ − DROP
 function trajOf(k, r) {   // 물 위에서 조각이 움직이는 길(수조 가운데 기준 x, z)과 도는 각
   r = Math.max(0, r);
@@ -418,15 +420,20 @@ class Trough {
       .forEach(([x, y, z, w, h, d], j) => { const m = push(box(w, h, d, v3(cx + x, y, z), gm, j === 4 ? INFO.trough : null)); m.alphaIndex = 4; noGlow(m); });
     this.wm = liquidMat(COL.water, 0.22);
     this.water = push(box(2 * TW - 0.02, -YB - 0.02, 2 * TD - 0.02, v3(cx, YB / 2 - 0.01, 0), this.wm, INFO.water)); this.water.alphaIndex = 1; noGlow(this.water);
-    this.tile = push(box(1.9, 0.12, 1.3, v3(cx, YBENCH + 0.06, ZTILE), solidMat("#e9edf2", { e: 0.12, s: 0.2 }), INFO.tile)); noGlow(this.tile);
-    // 조각: 겉(흐린 막) 상자 + 자른 면 + 녹은 공
-    this.crust = solidMat("#888888", { e: 0.08, s: 0.3, p: 30 }); this.fresh = solidMat("#ffffff", { e: 0.2, s: 1, p: 160 }); this.shiny = solidMat("#ffffff", { e: 0.16, s: 1, p: 180 });
+    this.tx = tileX(cx);
+    this.tile = push(box(2.0, 0.12, 1.7, v3(this.tx, YBENCH + 0.06, ZTILE), solidMat("#e9edf2", { e: 0.12, s: 0.2 }), INFO.tile)); noGlow(this.tile);
+    // 조각: 겉(흐린 막) 상자 + 자른 면 + 녹은 공. 칼은 z 방향으로 자르고, 남은 덩어리(뒤)의 자른 면이 카메라 쪽을 본다.
+    this.crust = solidMat("#888888", { e: 0.08, s: 0.3, p: 30 }); this.crust2 = solidMat("#888888", { e: 0.08, s: 0.3, p: 30 });
+    this.fresh = solidMat("#ffffff", { e: 0.2, s: 1, p: 160 }); this.shiny = solidMat("#ffffff", { e: 0.06, s: 1, p: 200 });
     this.pc = push(box(1, 1, 1, v3(cx, 0, 0), this.crust, INFO.piece)); noGlow(this.pc);
-    this.face = push(B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene)); this.face.parent = this.pc; this.face.position.x = -0.502; this.face.rotation.y = Math.PI / 2; this.face.material = this.fresh; this.face.metadata = { info: INFO.fresh }; noGlow(this.face);
-    this.other = push(box(1, 1, 1, v3(cx, 0, 0), this.crust, INFO.piece)); noGlow(this.other);
+    this.face = push(B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene)); this.face.parent = this.pc; this.face.position.z = 0.502; this.face.rotation.y = Math.PI; this.face.material = this.fresh; this.face.metadata = { info: INFO.fresh }; noGlow(this.face);
+    this.other = push(box(1, 1, 1, v3(cx, 0, 0), this.crust2, INFO.piece)); noGlow(this.other);
+    this.face2 = push(B.MeshBuilder.CreatePlane("face2", { size: 0.998 }, scene)); this.face2.parent = this.other; this.face2.position.z = -0.502; this.face2.material = this.fresh; this.face2.metadata = { info: INFO.fresh }; noGlow(this.face2);
     this.ball = push(ball(1, v3(cx, 0, 0), this.shiny, INFO.melt, 32)); noGlow(this.ball);
-    this.knife = push(box(0.05, 1.3, 2.2, v3(cx, 0, ZTILE), solidMat("#cfd6de", { e: 0.15, s: 1, p: 200 }), INFO.knife)); noGlow(this.knife);
-    this.flash = push(ball(1, v3(cx, 0, 0), emat("#fff1c4", 0.8), null, 20));
+    this.knife = push(box(1.5, 0.62, 0.035, v3(cx, 0, ZTILE), solidMat("#d5dce4", { e: 0.12, s: 1, p: 220 }), INFO.knife)); noGlow(this.knife);
+    this.kh = push(box(1.0, 0.24, 0.16, v3(0, 0, 0), solidMat("#3b2a20", { e: 0.06, s: 0.2 }), INFO.knife)); this.kh.parent = this.knife; this.kh.position.set(1.22, 0.16, 0); noGlow(this.kh);
+    this.flash = push(ball(1, v3(cx, 0, 0), emat("#fff1c4", 0.7), null, 24));
+    { const of = new B.FresnelParameters(); of.bias = 0; of.power = 1.6; of.leftColor = C3.Black(); of.rightColor = C3.White(); this.flash.material.opacityFresnelParameters = of; }   // 가장자리가 부드럽게 사라지는 번쩍임
     this.bub = new Balls(90, bubbleMat(), null, 10); this.bub.d.m.alphaIndex = 3; noGlow(this.bub.d.m); push(this.bub);
     this.fire = new Cloud(420, true, 120); this.fire.m.alphaIndex = 5; push(this.fire);
     this.plume = new Cloud(360, false, 170); this.plume.m.alphaIndex = 2; push(this.plume);
@@ -437,8 +444,9 @@ class Trough {
     this.burnAt = k === "K" ? 0.15 : k === "Na" && a >= 5 ? 1.5 : Infinity;
     this.popK = k === "K" ? 1 : k === "Na" ? (a >= 5 ? 0.9 : 0.45) : 0;
     this.nrel = molOf(k, a) / molOf("Li", 3);
-    setCol(this.crust, mixHex(this.m.dull, "#000000", 0.12), 0.08); setCol(this.shiny, this.m.col, 0.16);
-    this.flame = FLAME_MIX[k];
+    setCol(this.crust, mixHex(this.m.dull, "#000000", 0.12), 0.08); setCol(this.crust2, mixHex(this.m.dull, "#000000", 0.12), 0.08); setCol(this.shiny, mixHex(this.m.col, "#5a6270", 0.3), 0.06);
+    this.flame = FLAME_MIX[k]; this.fA = { Li: 0.22, Na: 0.2, K: 0.11 }[k];   // 더하기 섞기라 겹치면 하얗게 바래므로 칼륨은 옅게
+    setCol(this.flash.material, C3.Lerp(C3.FromHexString("#fff1c4"), new C3(...this.flame), 0.55), 1);
   }
   burning(r) { return r >= this.burnAt && r < this.T; }
   // 반응 시간 r에서 조각의 가운데·크기
@@ -452,20 +460,20 @@ class Trough {
   update(tau, cut) {
     const k = this.k, s0 = this.s0, r = tau - DROP, top = YBENCH + 0.12;
     const showCut = cut !== null && cut !== undefined, slide = showCut ? smooth(1.6, 2.4, cut) : 1;
-    const rest = v3(this.cx + s0 / 2 + 0.12 * slide, top + s0 / 2, ZTILE);
-    // ── 남은 반쪽과 칼(자르기 장면)
+    const tx = this.tx, rest = v3(tx + (s0 + 0.15) * slide, top + s0 / 2, ZTILE - s0 / 2 - 0.12 * slide);
+    // ── 남은 덩어리(뒤)와 칼(자르기 장면): 칼날은 z = ZTILE 에서 내려온다
     this.other.setEnabled(showCut);
-    if (showCut) { this.other.scaling.set(s0, s0, s0); this.other.position.set(this.cx - s0 / 2 - 0.25 * slide, top + s0 / 2, ZTILE); }
+    if (showCut) { this.other.scaling.set(s0, s0, s0); this.other.position.set(tx, top + s0 / 2, ZTILE + s0 / 2); }
     this.knife.setEnabled(showCut && cut > 0.3 && cut < 2.6);
-    if (this.knife.isEnabled()) { const d = smooth(0.6, 1.5, cut) - smooth(1.8, 2.5, cut); this.knife.scaling.set(1, 1, Math.max(1, s0 / 0.6)); this.knife.position.set(this.cx, top + 0.52 + (s0 + 0.1) * (1 - d), ZTILE); }
+    if (this.knife.isEnabled()) { const d = smooth(0.6, 1.5, cut) - smooth(1.8, 2.5, cut), k = Math.max(1, s0 / 0.6); this.knife.scaling.set(k, k, 1); this.knife.position.set(tx - 0.15 * k, top + 0.31 * k + (s0 + 0.1) * (1 - d), ZTILE); }
     // 자른 면: 처음엔 은빛, 공기와 만나 흐려진다(보기 좋게 실제보다 빠르게)
     const tt = { Li: 6, Na: 2.5, K: 0.9 }[k], dull = showCut ? 1 - Math.exp(-Math.max(0, cut - 1.5) / tt) : 1;
-    this.face.setEnabled(showCut && cut >= 1.5);
+    this.face.setEnabled(showCut && cut >= 1.5); this.face2.setEnabled(showCut && cut >= 1.5);
     setCol(this.fresh, mixHex(this.m.col, this.m.dull, dull * 0.92), 0.2 * (1 - dull) + 0.06);
     // ── 조각
     const melt = r > 0 ? meltOf(k, r) : 0;
     let p, s = r > 0 ? this.sizeAt(r) : s0, rotY = 0;
-    if (tau < 0) p = showCut && cut < 1.6 ? v3(this.cx + s0 / 2, top + s0 / 2, ZTILE) : rest;
+    if (tau < 0) p = showCut && cut < 1.6 ? v3(tx, top + s0 / 2, ZTILE - s0 / 2) : rest;
     else if (tau < DROP) { const u = smooth(0, 1, tau / DROP), e = this.posAt(0), c = v3((rest.x + e.x) / 2, 2.8, (rest.z + e.z) / 2); p = rest.scale((1 - u) ** 2).add(c.scale(2 * u * (1 - u))).add(e.scale(u * u)); }
     else { p = this.posAt(r); rotY = trajOf(k, r)[2]; }
     this.pos = p; this.s = s;
@@ -474,7 +482,9 @@ class Trough {
     if (live) {
       const bs = s * (1 - melt); this.pc.position.copyFrom(p); this.pc.scaling.set(bs, bs, bs); this.pc.rotation.y = rotY;
       const d = 1.24 * s * melt; this.ball.position.copyFrom(p); this.ball.scaling.set(d, d * 0.92, d);
-      const hot = this.burning(r) ? 0.5 : 0; setCol(this.shiny, this.m.col, 0.16 + hot);
+      const hot = this.burning(r) ? 0.35 : 0; setCol(this.shiny, mixHex(this.m.col, "#5a6270", 0.3), 0.06 + hot);
+      // 물과 닿으면 겉의 산화물 막이 녹아 은빛이 드러난다
+      const cl = r > 0 ? smooth(0, 1.2, r) : 0; setCol(this.crust, C3.Lerp(mixHex(this.m.dull, "#000000", 0.12), mixHex(this.m.col, "#5a6270", 0.35), cl), 0.08);
     }
     // ── 물빛(분홍): 생긴 OH⁻ 의 양에 비례
     const f = r > 0 ? fracR(r, this.T) : 0, pk = Math.min(0.85, 0.6 * this.nrel * f);
@@ -500,8 +510,8 @@ class Trough {
       if (r <= 0 || birth < 0 || !this.burning(birth)) { F.hide(k); continue; }
       const sb = this.sizeAt(birth), c = this.posAt(birth), u = age / L, h1 = hsh(k, cyc, 4), h2 = hsh(k, cyc, 5), ramp = smooth(this.burnAt, this.burnAt + 0.3, birth);
       const an = 2 * Math.PI * h1, rad = sb * 0.35 * (1 - u) * h2;
-      const col = [lerp(1, fl[0], smooth(0.03, 0.25, u)), lerp(0.85, fl[1], smooth(0.03, 0.25, u)), lerp(0.85, fl[2], smooth(0.03, 0.25, u))];
-      F.set(k, c.x + Math.cos(an) * rad + 0.12 * Math.sin(9 * age + k), c.y + 0.3 * sb + age * (1.4 + 1.2 * h2) * (0.6 + 0.6 * s0), c.z + Math.sin(an) * rad, col, 0.3 * (1 - u) * ramp, (0.5 - 0.3 * u) * (0.5 + 0.8 * sb));
+      const w0 = smooth(0.0, 0.12, u), col = [lerp(1, fl[0], w0), lerp(0.9, fl[1], w0), lerp(0.9, fl[2], w0)];
+      F.set(k, c.x + Math.cos(an) * rad + 0.12 * Math.sin(9 * age + k), c.y + 0.3 * sb + age * (1.4 + 1.2 * h2) * (0.6 + 0.6 * s0), c.z + Math.sin(an) * rad, col, this.fA * (1 - u) * ramp, (0.5 - 0.3 * u) * (0.5 + 0.8 * sb));
     }
     // 김 220..309
     const stI = { Li: 0.3, Na: 0.75, K: 1 }[this.k];
@@ -522,17 +532,18 @@ class Trough {
       F.set(k, P.x + sp * Math.cos(el) * Math.cos(th) * pa, y, P.z + sp * Math.cos(el) * Math.sin(th) * pa, c, 0.95 * (1 - pa / life), 0.13);
     }
     F.flush();
-    const fa = r - this.T, on = this.popK > 0 && fa >= 0 && fa < 0.3; this.flash.setEnabled(on);
-    if (on) { const d = this.s0 * (2 + 4 * this.popK) * Math.sqrt(fa / 0.3) + 0.05; this.flash.position.copyFrom(P); this.flash.scaling.setAll(d); this.flash.material.alpha = 0.85 * (1 - fa / 0.3); }
+    const fa = r - this.T, on = this.popK > 0 && fa >= 0 && fa < 0.22; this.flash.setEnabled(on);
+    if (on) { const d = this.s0 * (1.2 + 1.8 * this.popK) * Math.sqrt(fa / 0.22) + 0.05; this.flash.position.copyFrom(P); this.flash.scaling.setAll(d); this.flash.material.alpha = 0.7 * (1 - fa / 0.22); }
   }
   updPlume(r) {
-    const N = 360, Pl = this.plume, A = 0.13 * Math.min(1.8, this.nrel), pc = RGB(COL.pink);
+    const N = 360, Pl = this.plume, A = 0.17 * Math.min(1.8, Math.pow(this.nrel, 1.3))   /* 같은 부피면 리튬이 OH⁻ 을 가장 많이 만든다 */, pc = RGB(COL.pink);
     for (let k = 0; k < N; k++) {
       const rb = ((k + 0.5) / N) * this.T;
       if (r <= 0 || r < rb) { Pl.hide(k); continue; }
       const age = r - rb, b = this.posAt(rb), an = 2 * Math.PI * hsh(k, 13), hs = 0.2 + 1.5 * (1 - Math.exp(-age / 6)) * hsh(k, 14), sink = (0.2 + 1.7 * hsh(k, 15)) * (1 - Math.exp(-age / 5));
-      const x = clamp(b.x + Math.cos(an) * hs, this.cx - TW + 0.2, this.cx + TW - 0.2), z = clamp(b.z + Math.sin(an) * hs, -TD + 0.2, TD - 0.2), y = Math.max(YB + 0.2, -0.12 - sink);
-      Pl.set(k, x, y, z, pc, A * Math.min(1, age / 0.5), 0.45 + 0.9 * (1 - Math.exp(-age / 4)));
+      const sz = 0.45 + 0.9 * (1 - Math.exp(-age / 4)), m = 0.12 + 0.4 * sz;   // 점이 벽 밖으로 번지지 않게 크기만큼 안쪽에 둔다
+      const x = clamp(b.x + Math.cos(an) * hs, this.cx - TW + m, this.cx + TW - m), z = clamp(b.z + Math.sin(an) * hs, -TD + m, TD - m), y = clamp(-0.12 - sink, YB + m, -0.12);
+      Pl.set(k, x, y, z, pc, A * Math.min(1, age / 0.5), sz);
     }
     Pl.flush();
   }
@@ -548,8 +559,8 @@ const ST_W = [
   { n: "리튬", t0: 8, d: H`리튬은 물보다 훨씬 가벼워(0.53 g/cm³) 반쯤 떠서 <b>거품(수소)</b>을 내며 천천히 반응한다. 녹는점(181 °C)이 높아 녹지 않고, 불꽃도 없다. 페놀프탈레인을 떨어뜨린 물이 조각 둘레부터 <b>분홍색</b>이 된다 — 염기인 $\text{OH}^-$ 이 생겼다.` },
   { n: "나트륨", t0: 22, d: H`나트륨은 반응열로 곧 <b>녹아 은빛 공</b>이 되고(녹는점 98 °C), 수소를 내뿜으며 물 위를 빠르게 돌아다닌다. ‘쉬익’ 소리가 나고, 지나간 자리에 분홍색 줄무늬가 남는다. 마지막에 작게 ‘탁’ 튀기도 한다.` },
   { n: "칼륨", t0: 34, d: H`칼륨은 물에 닿자마자 녹아 공이 되고, 나온 수소에 불이 붙어 <b>보라색 불꽃</b>을 내며 돌아다닌다. 불꽃의 색은 칼륨 원자가 내는 빛이다. 끝에는 ‘탁’ 소리와 함께 녹은 덩어리가 튄다.` },
-  { n: "한꺼번에 비교", t0: 44, d: H`같은 크기(한 변 3 mm)의 조각을 동시에 넣었다. 반응의 세기는 <b>Li &lt; Na &lt; K</b> — 주기율표에서 아래로 갈수록 세다. 그런데 분홍색은 리튬 쪽이 가장 진하다: 같은 부피라도 리튬 원자의 수가 가장 많아 $\text{OH}^-$ 와 수소가 가장 많이 생긴다. (리튬의 시간은 실제보다 줄여 보여 준다.)` }];
-const CAM_W = [[v3(0, -1.5, -2.2), 21, -Math.PI / 2, 1.1], [v3(-8.6, -0.5, -0.4), 10, -Math.PI / 2 - 0.25, 1.1], [v3(0, -0.5, -0.4), 10.5, -Math.PI / 2 - 0.25, 1.08], [v3(8.6, -0.3, -0.4), 10.5, -Math.PI / 2 + 0.2, 1.08], [v3(0, -1.0, -1.0), 24, -Math.PI / 2, 1.02]];
+  { n: "한꺼번에 비교", t0: 44, d: H`같은 크기(한 변 3 mm)의 조각을 동시에 넣었다. 반응의 세기는 <b>Li &lt; Na &lt; K</b> — 주기율표에서 아래로 갈수록 세다. 그런데 분홍색은 리튬 쪽이 가장 진하다: 같은 부피라도 리튬 원자의 수가 가장 많아 $\text{OH}^-$ 와 수소가 가장 많이 생긴다. ` }];
+const CAM_W = [[v3(0, -2.0, -3.4), 10.5, -Math.PI / 2, 0.98], [v3(-8.6, -0.5, -0.4), 10, -Math.PI / 2 - 0.25, 1.1], [v3(0, -0.5, -0.4), 10.5, -Math.PI / 2 - 0.25, 1.08], [v3(8.6, -0.3, -0.4), 10.5, -Math.PI / 2 + 0.2, 1.08], [v3(0, -1.0, -1.0), 24, -Math.PI / 2, 1.02]];
 function bench(w = 32, d = 11, zc = 0) { const m = box(w, 0.5, d, v3(0, YBENCH - 0.25, zc), solidMat("#3a3029", { e: 0.06, s: 0.15, p: 20 }), INFO.bench); noGlow(m); return m; }
 function tauW(k, t) { if (t >= ST_W[4].t0) return t - ST_W[4].t0 - 0.5; return t - ST_W[{ Li: 1, Na: 2, K: 3 }[k]].t0 - 0.5; }
 function buildWater() {
@@ -557,10 +568,10 @@ function buildWater() {
   for (const k of MK) {
     const tr = (NW.tr[k] = new Trough(TX[k], k, 3));
     NW.tg.push(tag(`${MET[k].n} <b>${k}</b>`, v3(TX[k] - TW + 1.0, YB + 0.35, -TD - 0.05), "big"));
-    NW.tg.push(tag("자른 면", () => { const c = TL.t; return c > 1.7 && c < 7.5 ? tr.pos.add(v3(-0.1, 0.75, 0)) : null; }, "val"));
+    NW.tg.push(tag("자른 면", () => { const c = TL.t; return c > 1.7 && c < 7.5 ? v3(tr.tx, YBENCH + 0.12 + tr.s0 + 0.3, ZTILE) : null; }, "val"));
   }
-  NW.tg.push(tag("칼로 쉽게 잘린다 — 무른 금속", win(0.5, 2.4, () => v3(0, 0.2, ZTILE)), "hot"));
-  NW.tg.push(tag("흐려지는 빠르기: 칼륨 &gt; 나트륨 &gt; 리튬", win(3.4, 8, () => v3(0, 0.2, ZTILE)), "hot"));
+  NW.tg.push(tag("칼로 쉽게 잘린다 — 무른 금속", win(0.5, 2.4, () => v3(0, YBENCH + 1.9, ZTILE)), "hot"));
+  NW.tg.push(tag("흐려지는 빠르기: 칼륨 &gt; 나트륨 &gt; 리튬", win(3.4, 8, () => v3(0, YBENCH + 1.9, ZTILE)), "hot"));
   NW.tg.push(tag("수소 거품 · 천천히", () => { const tr = NW.tr.Li, r = tauW("Li", TL.t) - DROP; return r > 0.5 && r < tr.T - 0.5 && (TL.t < 22 || TL.t >= 44) ? tr.pos.add(v3(0, 1.0, 0)) : null; }, "val"));
   NW.tg.push(tag("녹아서 공 → 돌아다닌다", () => { const tr = NW.tr.Na, r = tauW("Na", TL.t) - DROP; return r > 1.1 && r < tr.T - 0.4 && (TL.t < 34 || TL.t >= 44) ? tr.pos.add(v3(0, 1.0, 0)) : null; }, "val"));
   NW.tg.push(tag("보라색 불꽃!", () => { const tr = NW.tr.K, r = tauW("K", TL.t) - DROP; return r > 0.3 && r < tr.T ? tr.pos.add(v3(0, 1.6, 0)) : null; }, "val"));
@@ -593,7 +604,7 @@ const AXP = { Li: -8.4, Na: -0.8, K: 7.9 };
 const ST_A = [
   { n: "원자의 구조", t0: 0, k: "atoms", d: H`세 원자 모두 가장 바깥 껍질에 전자가 <b>1개</b>(원자가 전자) 있다. 주기율표에서 아래로 갈수록 <b>전자 껍질이 하나씩 늘어</b> 원자가 커진다: Li(2, 1) → Na(2, 8, 1) → K(2, 8, 8, 1). 크기는 실제 원자 반지름의 비율대로 그렸다.` },
   { n: "원자가 전자까지의 거리", t0: 9, k: "atoms", d: H`핵의 전하(+3, +11, +19)는 커지지만, 안쪽 전자들이 핵을 <b>가려</b> 원자가 전자가 느끼는 끌림은 크게 늘지 않는다. 대신 원자가 전자가 핵에서 <b>멀어지는</b> 효과가 더 커서, 아래로 갈수록 원자가 전자를 붙잡는 힘이 약하다.` },
-  { n: "전자를 떼어 내는 에너지", t0: 18, k: "atoms", d: H`기체 상태의 원자에서 전자 1개를 떼어 내는 데 드는 에너지가 <b>첫째 이온화 에너지</b>이다. Li 520 > Na 496 > K 419 kJ/mol. 작을수록 전자를 쉽게 내놓는다 — 그래서 칼륨이 가장 반응성이 크다.` },
+  { n: "전자를 떼어 내는 에너지", t0: 18, k: "atoms", d: H`기체 상태의 원자에서 전자 1개를 떼어 내는 데 드는 에너지가 <b>첫째 이온화 에너지</b>이다. Li 520 > Na 496 > K 419 kJ/mol. 작을수록 전자를 쉽게 내놓는다 — 그래서 칼륨이 가장 반응성이 크다. (그림에서는 칼륨의 전자가 가장 먼저 떠난다.)` },
   { n: "양이온이 되면", t0: 28, k: "atoms", d: H`원자가 전자를 잃으면 가장 바깥 껍질이 통째로 비어 <b>양이온</b>($\text{Li}^+$, $\text{Na}^+$, $\text{K}^+$)이 되고, 크기가 확 줄어든다. 양이온은 18족(He, Ne, Ar)과 같은 전자 배치라 안정하다.` },
   { n: "물 분자에게 전자를 준다", t0: 36, k: "micro", d: H`나트륨 표면의 원자가 물 분자에게 전자를 준다. 전자를 받은 물 분자는 $\text{OH}^-$ 와 H로 나뉘고, H 두 개가 만나 <b>수소 분자</b>($\text{H}_2$)가 되어 거품으로 올라간다. 전자를 잃은 나트륨은 $\text{Na}^+$ 이 되어 물에 녹아 들어간다.<br>$2\text{Na} + 2\text{H}_2\text{O} \rightarrow 2\text{Na}^+ + 2\text{OH}^- + \text{H}_2$` },
   { n: "OH⁻ 와 페놀프탈레인", t0: 48, k: "micro", d: H`물속에 $\text{OH}^-$ 이 늘어 <b>염기성</b>이 된다. 페놀프탈레인은 pH 약 8.2보다 큰 염기성 용액에서 붉은색(분홍색)을 띤다. 그래서 금속 조각이 지나간 자리부터 분홍색이 된다. 물을 증발시키면 수산화 나트륨(NaOH)이 남는다.` },
@@ -667,9 +678,11 @@ function updAtoms(t, i) {
   let n = 0; const E = NA.el;
   for (const k of MK) {
     const A = NA.at[k], m = MET[k], sh = m.shells, nsh = sh.length;
-    const leave = smooth(19.2, 23.5, t), ion = t >= 28 ? smooth(28.3, 30, t) : 0, fade = Math.max(leave, ion > 0 ? 1 : 0);
+    const dly = { K: 0, Na: 0.9, Li: 1.8 }[k], leave = smooth(19.2 + dly, 22.6 + dly, t), ion = t >= 28 ? smooth(28.3, 30, t) : 0, fade = Math.max(leave, ion > 0 ? 1 : 0);
     A.outM.alpha = t >= 28 ? lerp(0.6, 0.12, ion) : 0.6;
-    A.core.material.alpha = i === 1 ? 0.18 * smooth(9.5, 11, t) : 0; A.core.setEnabled(i === 1);
+    // ②: 안쪽 전자 구름(가림), ④: 양이온의 크기를 반투명 공으로
+    A.core.material.alpha = i === 1 ? 0.18 * smooth(9.5, 11, t) : i === 3 ? 0.3 * smooth(29, 30.5, t) : 0; A.core.setEnabled(i === 1 || i === 3);
+    if (i === 3) setCol(A.core.material, GC[k], 0.35); else if (i === 1) setCol(A.core.material, "#3a6fa8", 0.3);
     for (let s = 0; s < nsh; s++) {
       const R = A.R[s], w = 1.3 / Math.pow(R, 1.2);
       for (let q = 0; q < sh[s]; q++) {
@@ -738,7 +751,7 @@ function updMicro(t, i) {
   NA.free.forEach((f, q) => { const c = f.p.add(v3(0.4 * Math.sin(WT * 0.5 + q), 0.3 * Math.sin(WT * 0.6 + 2 * q), 0.4 * Math.cos(WT * 0.4 + q))); const w = waterAt(c, v3(Math.sin(WT * 0.3 + f.a), Math.cos(WT * 0.4 + f.a), 0.4)); O.put(no++, w[0], 0.42, COL.o); Hh.put(nh++, w[1], 0.26, COL.hh); Hh.put(nh++, w[2], 0.26, COL.hh); });
   for (; no < 40; no++) O.hide(no); for (; nh < 80; nh++) Hh.hide(nh); for (; ne < 12; ne++) E.hide(ne);
   Mt.flush(true, true); O.flush(true, true); Hh.flush(true, true); E.flush(false, true);
-  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.07 + 0.1 * pk;
+  const pk = i === 5 ? smooth(48.5, 52, t) : 0; setCol(NA.box.material, mixHex(COL.water, COL.pink, pk), 0.3 + 0.2 * pk); NA.box.material.alpha = 0.06 + 0.06 * pk;
 }
 // ── 그래프
 function barChart(g, W, Hh, items, ymax, yt, title, sub, unit) {
@@ -800,7 +813,7 @@ function buildFlame() {
   const col = cyl(0.68, 0.45, v3(0, YBENCH + 0.75, 0), solidMat("#c9a061", { e: 0.12, s: 0.8 }), INFO.air); noGlow(col);
   const hose = tube([v3(0.2, YBENCH + 0.5, 0), v3(1.4, YBENCH + 0.5, 0.3), v3(3.4, YBENCH + 0.22, 1.2), v3(6, YBENCH + 0.22, 2.4)], () => 0.13, solidMat("#d2603a", { e: 0.1, s: 0.3 }), null, 12); noGlow(hose);
   NF.cone = cyl(0.42, 0.85, v3(0, FTOP + 0.42, 0), emat("#4f7dff", 0.32), null, { dt: 0, db: 0.42, tess: 24 });
-  NF.fl = new Cloud(700, true, 140);
+  NF.fl = new Cloud(700, true, 140); NF.fl.m.alphaIndex = 5; NF.cone.alphaIndex = 5;   // 코발트 유리(6)가 불꽃 위에 덮여 그려지게
   // 시료 접시
   for (const k of MK) {
     const p = DISH[k], d = cyl(1.2, 0.14, p.add(v3(0, 0.07, 0)), glassMat(0.35), INFO.dish, { db: 0.8 }); noGlow(d);
@@ -811,7 +824,7 @@ function buildFlame() {
   NF.loop = B.MeshBuilder.CreateTorus("loop", { diameter: 0.34, thickness: 0.05, tessellation: 32 }, scene); NF.loop.material = solidMat("#b8b2a8", { e: 0.2, s: 0.9 }); NF.loop.metadata = { info: INFO.wire }; NF.loop.rotation.x = Math.PI / 2; noGlow(NF.loop);
   NF.rod = cyl(0.05, 1, v3(0, 0, 0), NF.loop.material, INFO.wire, { tess: 10 }); noGlow(NF.rod);
   NF.hdl = cyl(0.26, 1.6, v3(0, 0, 0), solidMat("#7a5233", { e: 0.1, s: 0.2 }), INFO.wire, { tess: 16 }); noGlow(NF.hdl);
-  NF.glass = box(2.8, 3.4, 0.08, v3(0, 2.1, -2.3), solidMat("#2140ff", { e: 0.35, s: 0.9, a: 0.42 }), INFO.cobalt); noGlow(NF.glass); NF.glass.alphaIndex = 6;
+  NF.glass = box(2.8, 4.4, 0.08, v3(0, 2.4, -2.3), solidMat("#2140ff", { e: 0.35, s: 0.9, a: 0.5 }), INFO.cobalt); noGlow(NF.glass); NF.glass.alphaIndex = 6;
   // 원자 그림(⑥)
   NF.ac = v3(5.6, 1.6, 0); NF.atom = [];
   NF.nuc = ball(0.7, NF.ac, solidMat("#ff7a52", { e: 0.45 }), INFO.nucleus); NF.atom.push(NF.nuc);
@@ -823,15 +836,15 @@ function buildFlame() {
   NF.tg.push(tag("파란 속불꽃", win(0.5, 8, () => v3(0.9, FTOP + 0.4, 0)), "val"));
   NF.tg.push(tag("겉불꽃 (가장 뜨겁다)", win(0.5, 8, () => v3(1.3, FTOP + 1.9, 0)), "val"));
   NF.tg.push(tag("공기 구멍", win(0.5, 8, () => v3(-0.9, YBENCH + 0.75, -0.3)), "dim"));
-  NF.tg.push(tag("코발트 유리", win(35.5, 40, () => v3(1.0, 3.95, -2.3)), "hot"));
+  NF.tg.push(tag("코발트 유리", win(35.5, 40, () => v3(1.0, 4.75, -2.3)), "hot"));
   NF.tg.push(tag("유리 없이: 노란색에 가려진다", win(32.6, 35.4, () => v3(0, FTOP + 3.3, 0)), "val"));
   NF.tg.push(tag("유리를 통해: 보라색", win(36, 40, () => v3(0, FTOP + 3.3, 0)), "val"));
 }
 function flameState(t) {   // 지금 불꽃의 색과 섞인 정도
   const i = stageIdx(t), st = ST_F[i], u = t - st.t0;
-  if (!st.s) return { c: FC.none, k: 0, i, u };
-  if (st.s === "KNa") { const g = smooth(3.6, 4.6, u); return { c: g > 0 ? FC.K.map((x, j) => lerp(FC.KNa[j], x, g)) : FC.KNa, k: smooth(1.2, 2.2, u), i, u }; }
-  return { c: FC[st.s], k: smooth(1.2, 2.2, u), i, u };
+  if (!st.s) return { c: FC.none, k: 0, i, u, g: 0, b: 1 };
+  if (st.s === "KNa") { const g = smooth(3.6, 4.6, u); return { c: g > 0 ? FC.K.map((x, j) => lerp(FC.KNa[j], x, g)) : FC.KNa, k: smooth(1.2, 2.2, u), i, u, g, b: lerp(1, 0.55, g) }; }
+  return { c: FC[st.s], k: smooth(1.2, 2.2, u), i, u, g: 0, b: st.s === "K" ? 0.55 : 1 };   // b: 칼륨의 옅은 보라는 더하기 섞기에서 하얗게 바래지 않도록 옅게
 }
 function updFlame(t, dt) {
   WT += dt; const S = flameState(t), i = S.i, u = S.u, st = ST_F[i];
@@ -852,7 +865,7 @@ function updFlame(t, dt) {
     const w = 0.36 * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * x)), 0.7) * (0.35 + 0.65 * h2), an = 2 * Math.PI * h1;
     const y = FTOP + 0.05 + 2.7 * x * (0.85 + 0.3 * hsh(j, cyc, 3)), sway = 0.06 * Math.sin(7 * WT + y * 3);
     const outer = h2 > 0.45 || x > 0.35, cc = outer && k > 0 ? S.c.map((c, q2) => lerp(FC.none[q2], c, k)) : FC.none;
-    const alpha = (outer && k > 0 ? lerp(0.07, 0.22, k) : 0.07) * (1 - x) * Math.min(1, x * 8);
+    const alpha = (outer && k > 0 ? lerp(0.07, 0.22 * S.b, k) : 0.07) * (1 - x) * Math.min(1, x * 8);
     F.set(j, Math.cos(an) * w + sway, y, Math.sin(an) * w, cc, alpha, 0.42 * (1 - 0.5 * x) * (outer && k > 0 ? 1 + 0.5 * k : 1));
   }
   F.flush();
@@ -887,7 +900,7 @@ function graphFlame(t, i) {
     const L = 90, R = W - 30, T = 80, Bm = Hh - 40, Y = (e) => Bm - ((Bm - T) * e) / 5.4;
     [[0, "3s (바닥 상태)"], [2.1, "3p"], [3.19, "4s"], [5.14, "이온화"]].forEach(([e, n]) => { g.strokeStyle = e === 5.14 ? "#7c8ea4" : "#dfe8f5"; g.setLineDash(e === 5.14 ? [8, 6] : []); g.lineWidth = 3; g.beginPath(); g.moveTo(L, Y(e)); g.lineTo(R - 120, Y(e)); g.stroke(); g.setLineDash([]); g.fillStyle = "#cfdbe8"; g.font = `19px ${F}`; g.fillText(n, R - 110, Y(e) + 7); g.textAlign = "right"; g.fillStyle = "#9fb0c4"; g.fillText(`${e} eV`, L - 8, Y(e) + 7); g.textAlign = "left"; });
     const x1 = L + 80, x2 = L + 200; g.strokeStyle = "#ff9b5a"; g.lineWidth = 4; g.beginPath(); g.moveTo(x1, Y(0)); g.lineTo(x1, Y(2.1) + 12); g.stroke(); g.fillStyle = "#ff9b5a"; g.beginPath(); g.moveTo(x1, Y(2.1)); g.lineTo(x1 - 8, Y(2.1) + 14); g.lineTo(x1 + 8, Y(2.1) + 14); g.fill();
-    g.font = `17px ${F}`; g.fillText("열을 받아", x1 - 40, Y(1.05) + 30);
+    g.font = `17px ${F}`; g.textAlign = "right"; g.fillText("열을 받아", x1 - 12, Y(1.05) + 6); g.textAlign = "left";
     g.strokeStyle = "#ffc21a"; g.beginPath(); for (let s = 0; s <= 60; s++) { const y = Y(2.1) + ((Y(0) - Y(2.1)) * s) / 60, x = x2 + 8 * Math.sin(s * 0.9); s ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.fillStyle = "#ffc21a"; g.beginPath(); g.moveTo(x2, Y(0)); g.lineTo(x2 - 8, Y(0) - 14); g.lineTo(x2 + 8, Y(0) - 14); g.fill();
     g.font = `bold 19px ${F}`; g.fillText("589 nm 빛", x2 + 16, Y(1.05) + 7);
     g.font = `bold 23px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("나트륨의 에너지 준위", 14, 30); g.font = `17px ${F}`; g.fillStyle = "#9fb0c4"; g.fillText("λ = hc / ΔE = 1240 eV·nm ÷ 2.1 eV ≈ 589 nm", 14, 58);
@@ -897,9 +910,9 @@ function graphFlame(t, i) {
   for (let l = 380; l < 780; l += 2) { g.fillStyle = wlCol(l); g.globalAlpha = 0.22; g.fillRect(X(l), T, X(l + 2) - X(l) + 1, Bm - T); } g.globalAlpha = 1;
   g.strokeStyle = "#a9b9cc"; g.lineWidth = 1; g.strokeRect(L, T, R - L, Bm - T);
   g.font = `19px ${F}`; g.fillStyle = "#9fb0c4"; g.textAlign = "center"; for (let l = 400; l <= 750; l += 50) g.fillText(String(l), X(l), Bm + 26); g.textAlign = "right"; g.fillText("파장 (nm)", R, Bm + 54); g.textAlign = "left";
-  const st = ST_F[i], keys = !st.s ? [] : st.s === "KNa" ? ["K", "Na"] : [st.s];
+  const st = ST_F[i], keys = !st.s ? [] : st.s === "KNa" ? ["K", "Na"] : [st.s], FS = flameState(t);   // 선은 시료가 불꽃에 들어간 만큼(FS.k) 나타난다
   if (i === 4 && t - st.t0 > 3.6) { g.fillStyle = "rgba(10,20,60,.72)"; g.fillRect(X(520), T, X(690) - X(520), Bm - T); g.fillStyle = "#9fb4ff"; g.font = `17px ${F}`; g.fillText("코발트 유리가 흡수", X(527), T + 24); }
-  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * (k === "Na" && i === 4 ? 0.95 : s); g.fillStyle = wlCol(l); g.shadowColor = wlCol(l); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; }));
+  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * FS.k * (k === "Na" && i === 4 ? 0.95 * (1 - 0.92 * FS.g) : s); g.fillStyle = wlCol(l); g.shadowColor = wlCol(l); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; }));
   keys.forEach((k) => { const l0 = LINES[k][0][0]; g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.textAlign = "center"; g.fillText(`${k} ${l0}`, Math.min(R - 50, X(l0)), T - 10); g.textAlign = "left"; });
   if (keys.includes("K")) { g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.fillText("K 404", X(404.4) - 18, T - 10); }
   if (keys.includes("Li")) { g.fillStyle = "#cfdbe8"; g.font = `17px ${F}`; g.textAlign = "center"; g.fillText("610", X(610.4), T - 10); g.textAlign = "left"; }
@@ -991,17 +1004,17 @@ function buildSafe() {
   box(2.6, 0.12, 1.8, v3(SX.cut, YBENCH + 0.06, -0.4), solidMat("#e9edf2", { e: 0.12, s: 0.2 }), INFO.tile);
   NS.pc = box(1, 1, 1, v3(0, 0, 0), naC, INFO.piece); noGlow(NS.pc);
   NS.half = box(1, 1, 1, v3(0, 0, 0), naC, INFO.piece); noGlow(NS.half);
-  NS.fm = solidMat(MET.Na.col, { e: 0.2, s: 1, p: 160 }); NS.face = B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene); NS.face.parent = NS.pc; NS.face.position.x = -0.502; NS.face.rotation.y = Math.PI / 2; NS.face.material = NS.fm; NS.face.metadata = { info: INFO.fresh };
-  NS.knife = box(0.05, 1.0, 1.4, v3(0, 0, 0), solidMat("#cfd6de", { e: 0.15, s: 1, p: 200 }), INFO.knife); noGlow(NS.knife);
-  NS.kh = box(0.16, 0.25, 1.3, v3(0, 0, 0), solidMat("#2f2a26", { e: 0.08 }), INFO.knife); noGlow(NS.kh);
+  NS.fm = solidMat(MET.Na.col, { e: 0.2, s: 1, p: 160 }); NS.face = B.MeshBuilder.CreatePlane("face", { size: 0.998 }, scene); NS.face.parent = NS.half; NS.face.position.z = -0.502; NS.face.material = NS.fm; NS.face.metadata = { info: INFO.fresh };
+  NS.knife = box(1.5, 0.75, 0.04, v3(0, 0, 0), solidMat("#d5dce4", { e: 0.12, s: 1, p: 220 }), INFO.knife); noGlow(NS.knife);   // 칼날은 z 방향으로 자른다 → 뒤 조각의 자른 면이 카메라를 본다
+  NS.kh = box(1.2, 0.25, 0.16, v3(0, 0, 0), solidMat("#2f2a26", { e: 0.08 }), INFO.knife); noGlow(NS.kh);
   const tm = solidMat("#c8ced6", { e: 0.15, s: 0.9 }); NS.tA = box(0.08, 0.08, 2.4, v3(0, 0, 0), tm, INFO.tongs); NS.tB = box(0.08, 0.08, 2.4, v3(0, 0, 0), tm, INFO.tongs); [NS.tA, NS.tB].forEach(noGlow);
   NS.tg.push(tag("맨손 ✕ → 핀셋", win(9.3, 12, () => NS.pc.position.add(v3(0, 1.0, 0))), "hot"));
-  NS.tg.push(tag("자른 면: 은빛 → 흐려진다", win(13.3, 18, () => NS.pc.position.add(v3(0.2, 0.9, 0))), "val"));
+  NS.tg.push(tag("자른 면: 은빛 → 흐려진다", win(13.3, 18, () => NS.half.position.add(v3(0, 0.75, -0.2))), "val"));
   // ③ 자와 조각
   const rl = box(5.0, 0.06, 0.7, v3(SX.size, YBENCH + 0.03, -0.9), solidMat("#e8d9a8", { e: 0.15, s: 0.2 }), INFO.ruler); noGlow(rl);
   const tk = emat("#3a3028");
   for (let mm = 0; mm <= 24; mm++) { const m = box(0.025, 0.02, mm % 5 ? 0.14 : 0.28, v3(SX.size - 2.4 + 0.2 * mm, YBENCH + 0.07, -1.25 + (mm % 5 ? 0.07 : 0.14)), tk, null); noGlow(m); }
-  const pm = crust("Na"); [[2, -1.0], [3, 0.1], [5, 1.5]].forEach(([a, dx]) => { const s = 0.2 * a, p = box(s, s, s, v3(SX.size + dx, YBENCH + s / 2, 0), pm, INFO.piece); noGlow(p); NS.tg.push(tag(`${a} mm`, win(18, 26, () => v3(SX.size + dx, YBENCH + s + 0.3, 0)), a === 5 ? "dim" : "val")); });
+  const pm = crust("Na"); [[2, -1.0], [3, 0.1], [5, 1.5]].forEach(([a, dx]) => { const s = 0.2 * a, p = box(s, s, s, v3(SX.size + dx, YBENCH + s / 2, 0), pm, INFO.piece); noGlow(p); NS.tg.push(tag(`${a} mm`, win(18, 26, () => v3(SX.size + dx, YBENCH + s + 0.3, 0)), "val")); });
   const rice = ball(1, v3(SX.size - 2.1, YBENCH + 0.13, 0), solidMat("#f3efe2", { e: 0.25, s: 0.3 }), INFO.rice); rice.scaling.set(1.0, 0.26, 0.42); rice.rotation.y = 0.3; noGlow(rice);
   NS.tg.push(tag("쌀알", win(18, 26, () => v3(SX.size - 2.1, YBENCH + 0.6, 0)), "val"));
   NS.tg.push(tag("이만큼 크면 물에 넣지 않는다 ✕", win(19.5, 26, () => v3(SX.size + 1.5, YBENCH + 1.85, 0)), "hot"));
@@ -1051,12 +1064,12 @@ function updSafe(t, dt) {
   else if (u < 2.4) { const k = smooth(0, 2.4, u); p = k < 0.4 ? V.Lerp(v3(SX.jar - 1.4, YBENCH + 0.5, 0), jarTop, k / 0.4) : V.Lerp(jarTop, rest, (k - 0.4) / 0.6).add(v3(0, 1.4 * Math.sin(Math.PI * (k - 0.4) / 0.6), 0)); hold = true; }
   else p = rest;
   const cut = u - 2.6, sl = smooth(1.2, 1.9, cut);
-  NS.pc.position.copyFrom(cut > 1.1 ? p.add(v3(0.3 * sl * 0.4 + s0 / 4, 0, 0)) : p);
+  NS.pc.position.copyFrom(cut > 1.1 ? p.add(v3((s0 + 0.15) * sl, 0, -s0 / 4 - 0.12 * sl)) : p);
   const halfOn = cut > 1.1; NS.half.setEnabled(halfOn);
-  if (halfOn) { NS.pc.scaling.set(s0 / 2, s0, s0); NS.half.scaling.set(s0 / 2, s0, s0); NS.half.position.copyFrom(p.add(v3(-s0 / 4 - 0.3 * sl, 0, 0))); } else NS.pc.scaling.set(s0, s0, s0);
+  if (halfOn) { NS.pc.scaling.set(s0, s0, s0 / 2); NS.half.scaling.set(s0, s0, s0 / 2); NS.half.position.copyFrom(p.add(v3(0, 0, s0 / 4))); } else NS.pc.scaling.set(s0, s0, s0);
   NS.face.setEnabled(halfOn); const dull = 1 - Math.exp(-Math.max(0, cut - 1.1) / 2.5); setCol(NS.fm, mixHex(MET.Na.col, MET.Na.dull, dull * 0.92), 0.2 * (1 - dull) + 0.06);
   const kd = smooth(0.2, 1.0, cut) - smooth(1.3, 2.0, cut), kon = cut > 0 && cut < 2.4; NS.knife.setEnabled(kon); NS.kh.setEnabled(kon);
-  if (kon) { NS.knife.position.set(p.x, top + 0.5 + (s0 + 0.1) * (1 - kd), p.z); NS.kh.position.set(p.x, NS.knife.position.y + 0.6, p.z - 0.2); }
+  if (kon) { NS.knife.position.set(p.x - 0.1, top + 0.375 + (s0 + 0.1) * (1 - kd), p.z); NS.kh.position.set(p.x + 1.25, NS.knife.position.y + 0.2, p.z); }
   const ton = hold; NS.tA.setEnabled(ton); NS.tB.setEnabled(ton);
   if (ton) { NS.tA.position.copyFrom(p.add(v3(-0.42, 0.05, -1.2))); NS.tB.position.copyFrom(p.add(v3(0.42, 0.05, -1.2))); NS.tA.rotation.y = 0.18; NS.tB.rotation.y = -0.18; }
   // ⑤ 에탄올 거품
@@ -1122,7 +1135,7 @@ const eqCard = (title, list) => `<section class="card"><h3>${title}</h3>${list.m
 const graphCard = `<section class="card"><h3>그래프</h3><canvas id="graph" class="gr" width="500" height="400"></canvas></section>`;
 const metalLg = () => lg(MK.map((k) => [GC[k], `${MET[k].n} ${k}`]));
 const TABS = {
-  water: { name: "① 물에 넣어 보기", unit: "s", build: buildWater, update: updWater, dur: 60, stages: ST_W, cam: CAM_W[0], onStage: (i) => camFit(CAM_W[i], 1300, i === 0 || i === 4 ? 1.15 : 0.85), graph: graphWater,
+  water: { name: "① 물에 넣어 보기", unit: "s", build: buildWater, update: updWater, dur: 60, stages: ST_W, cam: CAM_W[0], onStage: (i) => camFit(CAM_W[i], 1300, i === 4 ? 1.15 : 0.85), graph: graphWater,
     ui: (t, i) => hlRows("wtab", i, (s) => s),
     meter: (t) => { const i = stageIdx(t); if (i === 0) return ["조각 크기", "한 변 3 mm"]; if (i === 4) return ["발생한 수소 (mL)", MK.map((k) => `${k} ${h2Now(k, t).toFixed(1)}`).join(" · ")]; const k = MK[i - 1]; return [`${MET[k].n}에서 나온 수소`, `${h2Now(k, t).toFixed(1)} mL`]; },
     panel: () => `<section class="card"><h2>알칼리 금속과 물</h2>
@@ -1142,7 +1155,7 @@ const TABS = {
         ${fact("칼륨이 나트륨보다 가볍다", "칼륨 원자는 나트륨보다 무겁지만(39.1 대 23.0) 훨씬 커서, 같은 부피에 든 원자 수가 적다. 그래서 밀도는 칼륨(0.86 g/cm³)이 나트륨(0.97 g/cm³)보다 작다. 세 금속 모두 물에 뜬다.")}
         ${fact("루비듐과 세슘은?", "주기율표에서 더 아래의 루비듐과 세슘은 물에 닿자마자 폭발한다. 세슘은 −116 °C의 얼음과도 반응한다고 알려져 있다. 영상으로만 보아야 하는 실험이다.")}
       </section>${selCard}` },
-  atom: { name: "② 원자에서 보는 까닭", unit: "s", build: buildAtom, update: updAtom, dur: 68, stages: ST_A, cam: CAM_A.atoms, onStage: (i) => camFit(CAM_A[ST_A[i].k], 1300, ST_A[i].k === "micro" ? 0.85 : 1.05), graph: graphAtom,
+  atom: { name: "② 원자에서 보는 까닭", unit: "s", build: buildAtom, update: updAtom, dur: 68, stages: ST_A, cam: CAM_A.atoms, onStage: (i) => camFit(CAM_A[ST_A[i].k], 1300, ST_A[i].k === "micro" ? 0.85 : 1.3), graph: graphAtom,
     ui: (t, i) => hlRows("atab", i, (s) => s),
     panel: () => `<section class="card"><h2>원자에서 보는 까닭</h2>
       <p>세 금속의 성질이 비슷한 것은 원자가 전자가 1개씩이기 때문이고, 아래로 갈수록 반응성이 커지는 것은 원자가 전자를 더 쉽게 잃기 때문이다. 원자 → 이온 → 물과의 반응 순서로 보자.</p>${lg([["#ff7a52", "원자핵"], ["#5fd0ff", "안쪽 전자"], [COL.e, "원자가 전자"], ["#c9a3ff", "Na⁺"], [COL.o, "O (물)"], [COL.oh, "O (OH⁻)"]])}</section>
@@ -1162,7 +1175,7 @@ const TABS = {
       </section>${selCard}` },
   flame: { name: "③ 불꽃 반응", unit: "s", build: buildFlame, update: updFlame, dur: 52, stages: ST_F, cam: CAM_F[0], onStage: (i) => camFit(CAM_F[i], 1200), graph: graphFlame,
     ui: (t, i) => hlRows("ftab", i, (s) => s),
-    meter: (t) => { const i = stageIdx(t), s = ST_F[i].s; return ["불꽃의 색", !s ? "거의 없음(파랑)" : s === "KNa" ? (t - ST_F[i].t0 > 4.2 ? "보라색 (유리를 통해)" : "노란색 (Na에 가려짐)") : MET[s].flameN]; },
+    meter: (t) => { const i = stageIdx(t), s = ST_F[i].s, k = flameState(t).k; return ["불꽃의 색", !s || k < 0.5 ? "거의 없음(파랑)" : s === "KNa" ? (t - ST_F[i].t0 > 4.2 ? "보라색 (유리를 통해)" : "노란색 (Na에 가려짐)") : MET[s].flameN]; },
     panel: () => `<section class="card"><h2>불꽃 반응</h2>
       <p>금속 원소가 들어 있는 물질을 불꽃에 넣으면 원소마다 정해진 색의 빛을 낸다. 아주 적은 양으로도 원소를 알아낼 수 있다. 알칼리 금속을 물에 넣지 않고도 안전하게 구별하는 방법이다.</p>${lg([[GC.Li, "리튬: 빨간색"], [GC.Na, "나트륨: 노란색"], [GC.K, "칼륨: 보라색"]])}</section>
       ${graphCard}${stagesCard()}

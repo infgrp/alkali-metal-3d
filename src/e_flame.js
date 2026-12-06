@@ -22,7 +22,7 @@ function buildFlame() {
   const col = cyl(0.68, 0.45, v3(0, YBENCH + 0.75, 0), solidMat("#c9a061", { e: 0.12, s: 0.8 }), INFO.air); noGlow(col);
   const hose = tube([v3(0.2, YBENCH + 0.5, 0), v3(1.4, YBENCH + 0.5, 0.3), v3(3.4, YBENCH + 0.22, 1.2), v3(6, YBENCH + 0.22, 2.4)], () => 0.13, solidMat("#d2603a", { e: 0.1, s: 0.3 }), null, 12); noGlow(hose);
   NF.cone = cyl(0.42, 0.85, v3(0, FTOP + 0.42, 0), emat("#4f7dff", 0.32), null, { dt: 0, db: 0.42, tess: 24 });
-  NF.fl = new Cloud(700, true, 140);
+  NF.fl = new Cloud(700, true, 140); NF.fl.m.alphaIndex = 5; NF.cone.alphaIndex = 5;   // 코발트 유리(6)가 불꽃 위에 덮여 그려지게
   // 시료 접시
   for (const k of MK) {
     const p = DISH[k], d = cyl(1.2, 0.14, p.add(v3(0, 0.07, 0)), glassMat(0.35), INFO.dish, { db: 0.8 }); noGlow(d);
@@ -33,7 +33,7 @@ function buildFlame() {
   NF.loop = B.MeshBuilder.CreateTorus("loop", { diameter: 0.34, thickness: 0.05, tessellation: 32 }, scene); NF.loop.material = solidMat("#b8b2a8", { e: 0.2, s: 0.9 }); NF.loop.metadata = { info: INFO.wire }; NF.loop.rotation.x = Math.PI / 2; noGlow(NF.loop);
   NF.rod = cyl(0.05, 1, v3(0, 0, 0), NF.loop.material, INFO.wire, { tess: 10 }); noGlow(NF.rod);
   NF.hdl = cyl(0.26, 1.6, v3(0, 0, 0), solidMat("#7a5233", { e: 0.1, s: 0.2 }), INFO.wire, { tess: 16 }); noGlow(NF.hdl);
-  NF.glass = box(2.8, 3.4, 0.08, v3(0, 2.1, -2.3), solidMat("#2140ff", { e: 0.35, s: 0.9, a: 0.42 }), INFO.cobalt); noGlow(NF.glass); NF.glass.alphaIndex = 6;
+  NF.glass = box(2.8, 4.4, 0.08, v3(0, 2.4, -2.3), solidMat("#2140ff", { e: 0.35, s: 0.9, a: 0.5 }), INFO.cobalt); noGlow(NF.glass); NF.glass.alphaIndex = 6;
   // 원자 그림(⑥)
   NF.ac = v3(5.6, 1.6, 0); NF.atom = [];
   NF.nuc = ball(0.7, NF.ac, solidMat("#ff7a52", { e: 0.45 }), INFO.nucleus); NF.atom.push(NF.nuc);
@@ -45,15 +45,15 @@ function buildFlame() {
   NF.tg.push(tag("파란 속불꽃", win(0.5, 8, () => v3(0.9, FTOP + 0.4, 0)), "val"));
   NF.tg.push(tag("겉불꽃 (가장 뜨겁다)", win(0.5, 8, () => v3(1.3, FTOP + 1.9, 0)), "val"));
   NF.tg.push(tag("공기 구멍", win(0.5, 8, () => v3(-0.9, YBENCH + 0.75, -0.3)), "dim"));
-  NF.tg.push(tag("코발트 유리", win(35.5, 40, () => v3(1.0, 3.95, -2.3)), "hot"));
+  NF.tg.push(tag("코발트 유리", win(35.5, 40, () => v3(1.0, 4.75, -2.3)), "hot"));
   NF.tg.push(tag("유리 없이: 노란색에 가려진다", win(32.6, 35.4, () => v3(0, FTOP + 3.3, 0)), "val"));
   NF.tg.push(tag("유리를 통해: 보라색", win(36, 40, () => v3(0, FTOP + 3.3, 0)), "val"));
 }
 function flameState(t) {   // 지금 불꽃의 색과 섞인 정도
   const i = stageIdx(t), st = ST_F[i], u = t - st.t0;
-  if (!st.s) return { c: FC.none, k: 0, i, u };
-  if (st.s === "KNa") { const g = smooth(3.6, 4.6, u); return { c: g > 0 ? FC.K.map((x, j) => lerp(FC.KNa[j], x, g)) : FC.KNa, k: smooth(1.2, 2.2, u), i, u }; }
-  return { c: FC[st.s], k: smooth(1.2, 2.2, u), i, u };
+  if (!st.s) return { c: FC.none, k: 0, i, u, g: 0, b: 1 };
+  if (st.s === "KNa") { const g = smooth(3.6, 4.6, u); return { c: g > 0 ? FC.K.map((x, j) => lerp(FC.KNa[j], x, g)) : FC.KNa, k: smooth(1.2, 2.2, u), i, u, g, b: lerp(1, 0.55, g) }; }
+  return { c: FC[st.s], k: smooth(1.2, 2.2, u), i, u, g: 0, b: st.s === "K" ? 0.55 : 1 };   // b: 칼륨의 옅은 보라는 더하기 섞기에서 하얗게 바래지 않도록 옅게
 }
 function updFlame(t, dt) {
   WT += dt; const S = flameState(t), i = S.i, u = S.u, st = ST_F[i];
@@ -74,7 +74,7 @@ function updFlame(t, dt) {
     const w = 0.36 * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * x)), 0.7) * (0.35 + 0.65 * h2), an = 2 * Math.PI * h1;
     const y = FTOP + 0.05 + 2.7 * x * (0.85 + 0.3 * hsh(j, cyc, 3)), sway = 0.06 * Math.sin(7 * WT + y * 3);
     const outer = h2 > 0.45 || x > 0.35, cc = outer && k > 0 ? S.c.map((c, q2) => lerp(FC.none[q2], c, k)) : FC.none;
-    const alpha = (outer && k > 0 ? lerp(0.07, 0.22, k) : 0.07) * (1 - x) * Math.min(1, x * 8);
+    const alpha = (outer && k > 0 ? lerp(0.07, 0.22 * S.b, k) : 0.07) * (1 - x) * Math.min(1, x * 8);
     F.set(j, Math.cos(an) * w + sway, y, Math.sin(an) * w, cc, alpha, 0.42 * (1 - 0.5 * x) * (outer && k > 0 ? 1 + 0.5 * k : 1));
   }
   F.flush();
@@ -109,7 +109,7 @@ function graphFlame(t, i) {
     const L = 90, R = W - 30, T = 80, Bm = Hh - 40, Y = (e) => Bm - ((Bm - T) * e) / 5.4;
     [[0, "3s (바닥 상태)"], [2.1, "3p"], [3.19, "4s"], [5.14, "이온화"]].forEach(([e, n]) => { g.strokeStyle = e === 5.14 ? "#7c8ea4" : "#dfe8f5"; g.setLineDash(e === 5.14 ? [8, 6] : []); g.lineWidth = 3; g.beginPath(); g.moveTo(L, Y(e)); g.lineTo(R - 120, Y(e)); g.stroke(); g.setLineDash([]); g.fillStyle = "#cfdbe8"; g.font = `19px ${F}`; g.fillText(n, R - 110, Y(e) + 7); g.textAlign = "right"; g.fillStyle = "#9fb0c4"; g.fillText(`${e} eV`, L - 8, Y(e) + 7); g.textAlign = "left"; });
     const x1 = L + 80, x2 = L + 200; g.strokeStyle = "#ff9b5a"; g.lineWidth = 4; g.beginPath(); g.moveTo(x1, Y(0)); g.lineTo(x1, Y(2.1) + 12); g.stroke(); g.fillStyle = "#ff9b5a"; g.beginPath(); g.moveTo(x1, Y(2.1)); g.lineTo(x1 - 8, Y(2.1) + 14); g.lineTo(x1 + 8, Y(2.1) + 14); g.fill();
-    g.font = `17px ${F}`; g.fillText("열을 받아", x1 - 40, Y(1.05) + 30);
+    g.font = `17px ${F}`; g.textAlign = "right"; g.fillText("열을 받아", x1 - 12, Y(1.05) + 6); g.textAlign = "left";
     g.strokeStyle = "#ffc21a"; g.beginPath(); for (let s = 0; s <= 60; s++) { const y = Y(2.1) + ((Y(0) - Y(2.1)) * s) / 60, x = x2 + 8 * Math.sin(s * 0.9); s ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.fillStyle = "#ffc21a"; g.beginPath(); g.moveTo(x2, Y(0)); g.lineTo(x2 - 8, Y(0) - 14); g.lineTo(x2 + 8, Y(0) - 14); g.fill();
     g.font = `bold 19px ${F}`; g.fillText("589 nm 빛", x2 + 16, Y(1.05) + 7);
     g.font = `bold 23px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("나트륨의 에너지 준위", 14, 30); g.font = `17px ${F}`; g.fillStyle = "#9fb0c4"; g.fillText("λ = hc / ΔE = 1240 eV·nm ÷ 2.1 eV ≈ 589 nm", 14, 58);
@@ -119,9 +119,9 @@ function graphFlame(t, i) {
   for (let l = 380; l < 780; l += 2) { g.fillStyle = wlCol(l); g.globalAlpha = 0.22; g.fillRect(X(l), T, X(l + 2) - X(l) + 1, Bm - T); } g.globalAlpha = 1;
   g.strokeStyle = "#a9b9cc"; g.lineWidth = 1; g.strokeRect(L, T, R - L, Bm - T);
   g.font = `19px ${F}`; g.fillStyle = "#9fb0c4"; g.textAlign = "center"; for (let l = 400; l <= 750; l += 50) g.fillText(String(l), X(l), Bm + 26); g.textAlign = "right"; g.fillText("파장 (nm)", R, Bm + 54); g.textAlign = "left";
-  const st = ST_F[i], keys = !st.s ? [] : st.s === "KNa" ? ["K", "Na"] : [st.s];
+  const st = ST_F[i], keys = !st.s ? [] : st.s === "KNa" ? ["K", "Na"] : [st.s], FS = flameState(t);   // 선은 시료가 불꽃에 들어간 만큼(FS.k) 나타난다
   if (i === 4 && t - st.t0 > 3.6) { g.fillStyle = "rgba(10,20,60,.72)"; g.fillRect(X(520), T, X(690) - X(520), Bm - T); g.fillStyle = "#9fb4ff"; g.font = `17px ${F}`; g.fillText("코발트 유리가 흡수", X(527), T + 24); }
-  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * (k === "Na" && i === 4 ? 0.95 : s); g.fillStyle = wlCol(l); g.shadowColor = wlCol(l); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; }));
+  keys.forEach((k) => LINES[k].forEach(([l, s]) => { const x = X(l), h = (Bm - T) * FS.k * (k === "Na" && i === 4 ? 0.95 * (1 - 0.92 * FS.g) : s); g.fillStyle = wlCol(l); g.shadowColor = wlCol(l); g.shadowBlur = 14; g.fillRect(x - 2.5, Bm - h, 5, h); g.shadowBlur = 0; }));
   keys.forEach((k) => { const l0 = LINES[k][0][0]; g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.textAlign = "center"; g.fillText(`${k} ${l0}`, Math.min(R - 50, X(l0)), T - 10); g.textAlign = "left"; });
   if (keys.includes("K")) { g.fillStyle = "#fff"; g.font = `bold 18px ${F}`; g.fillText("K 404", X(404.4) - 18, T - 10); }
   if (keys.includes("Li")) { g.fillStyle = "#cfdbe8"; g.font = `17px ${F}`; g.textAlign = "center"; g.fillText("610", X(610.4), T - 10); g.textAlign = "left"; }
